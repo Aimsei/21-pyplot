@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+htmlcov/
+# Node
+node_modules/
+dist/
+coverage/
+# Environnement et secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# Runtime monté (jamais commité)
+config/runtime/local/
+# Éditeurs / OS
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+.DS_Store

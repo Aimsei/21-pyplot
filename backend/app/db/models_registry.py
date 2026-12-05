@@ -1,27 +1,43 @@
-"""Registry central de tous les modèles SQLAlchemy (pour Alembic autogenerate).
-
-Importer ce module enregistre tous les modèles sur `Base.metadata`.
-"""
+"""Registre centralisant l'import de tous les modèles ORM pour Alembic."""
 
 from __future__ import annotations
 
-# Import side-effect : enregistre les tables sur Base.metadata
-from app.modules.identity_org.models import (  # noqa: F401
+from app.db.base import Base
+from app.modules.auth_acl.models import SecurityGroup, UserGroup
+from app.modules.compliance_jobs.models import DepartmentFlowAggregate
+from app.modules.identity_org.models import (
     Department,
-    JobProfile,
-    SecurityGroup,
+    JobDescription,
+    OrganizationConfigAudit,
     User,
-    UserSecurityGroup,
 )
-from app.modules.initiatives.models import (  # noqa: F401
+from app.modules.initiatives.models import (
     Initiative,
     InitiativeLink,
     InitiativeMember,
     InitiativeSkill,
 )
-from app.modules.questions_rerouting.models import (  # noqa: F401
-    Question,
-    ReroutingHop,
-)
-from app.modules.shield_fairness.models import Solicitation  # noqa: F401
-from app.modules.skills_profile.models import Skill, UserSkill  # noqa: F401
+from app.modules.questions_rerouting.models import Question, QuestionReroute, QuestionVote
+from app.modules.shield_fairness.models import Solicitation
+from app.modules.skills_profile.models import Skill, UserSkill
+
+__all__ = [
+    "Base",
+    "Department",
+    "DepartmentFlowAggregate",
+    "Initiative",
+    "InitiativeLink",
+    "InitiativeMember",
+    "InitiativeSkill",
+    "JobDescription",
+    "OrganizationConfigAudit",
+    "Question",
+    "QuestionReroute",
+    "QuestionVote",
+    "SecurityGroup",
+    "Skill",
+    "Solicitation",
+    "User",
+    "UserGroup",
+    "UserSkill",
+]

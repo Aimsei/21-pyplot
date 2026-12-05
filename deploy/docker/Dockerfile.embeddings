@@ -17,7 +17,7 @@ RUN pip install --no-cache-dir \
     fastapi>=0.110.0 \
     uvicorn[standard]>=0.29.0 \
     sentence-transformers>=2.6.0 \
-    torch --index-url https://download.pytorch.org/whl/cpu
+    torch --extra-index-url https://download.pytorch.org/whl/cpu
 
 # Téléchargement du modèle PENDANT LE BUILD (pas au runtime)
 ARG EMBEDDING_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2

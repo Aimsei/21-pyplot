@@ -31,12 +31,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=builder /install /usr/local
 COPY backend/app ./app
 
+# Config runtime montée en lecture seule ici (créé en root avant le switch user)
+RUN mkdir -p /etc/expert-finder
+
 # Utilisateur non-root
-RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
+RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app /etc/expert-finder
 USER appuser
 
-# Config runtime montée en lecture seule ici
-RUN mkdir -p /etc/expert-finder
 VOLUME ["/etc/expert-finder"]
 
 ENV PYTHONPATH=/app

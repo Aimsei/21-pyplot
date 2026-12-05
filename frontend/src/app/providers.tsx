@@ -72,13 +72,22 @@ const ConfigContext = createContext<ConfigContextValue | null>(null)
 
 export function ConfigProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<PublicRuntimeConfig | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     apiRequest<PublicRuntimeConfig>('/config/public')
       .then(setConfig)
-      .catch(() => setConfig(null))
+      .catch((err) => setError(err instanceof Error ? err.message : 'Config indisponible'))
   }, [])
 
+  // Bloque le rendu des enfants tant que la config runtime n'est pas chargée :
+  // les features portées depuis main supposent useRuntimeConfig() non-null.
+  if (error) {
+    return <p style={{ padding: '2rem' }}>Erreur de configuration : {error}</p>
+  }
+  if (!config) {
+    return <p style={{ padding: '2rem' }}>Chargement de la configuration…</p>
+  }
   return <ConfigContext.Provider value={{ config }}>{children}</ConfigContext.Provider>
 }
 

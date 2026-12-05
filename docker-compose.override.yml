@@ -7,11 +7,11 @@
 # NE PAS UTILISER EN PRODUCTION (en prod, seul le frontend est exposé).
 # ============================================================
 
-services:
-  backend:
-    ports:
-      - "8000:8000"
-
-  embeddings:
-    ports:
-      - "8081:8080"
+# services:
+#   backend:
+#     ports:
+#       - "8000:8000"
+# 
+#   embeddings:
+#     ports:
+#       - "8081:8080"

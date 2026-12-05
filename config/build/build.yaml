@@ -1,9 +1,9 @@
-# Configuration BUILD — profil développement local (modèle ONNX multilingue léger)
-# Utilisée UNIQUEMENT lors du `docker build`.
+# Configuration BUILD — Profil développement local (modèle ONNX multilingue léger)
+# Utilisée UNIQUEMENT lors du `docker build` (jamais de secret ni de règle métier runtime).
 
 app:
-  name: "expert-finder"
-  version: "1.0.0"
+  name: "relations-platform"
+  version: "0.1.0"
   environment_profile: "dev"
 
 embedding:
@@ -28,9 +28,4 @@ ports:
   db_internal: 5432
 
 branding:
-  default_app_title: "Expert Finder"
-
-hnsw:
-  m: 16
-  ef_construction: 64
-  ef_search: 100
+  default_app_title: "Plateforme Relations"

@@ -1,0 +1,1 @@
+"""Microservice local d'embeddings."""

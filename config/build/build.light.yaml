@@ -1,9 +1,10 @@
-# Configuration BUILD — Ultra-léger / CI hors-ligne (hash local, 0 téléchargement)
+# Configuration BUILD — Profil ultra-léger / CI hors-ligne (zéro téléchargement)
+# Conserve le même contrat HTTP /embed et la même dimension vectorielle que le profil dev.
 
 app:
-  name: "expert-finder"
-  version: "1.0.0"
-  environment_profile: "light"
+  name: "relations-platform"
+  version: "0.1.0"
+  environment_profile: "dev"
 
 embedding:
   provider: "hash_local"
@@ -27,9 +28,4 @@ ports:
   db_internal: 5432
 
 branding:
-  default_app_title: "Expert Finder"
-
-hnsw:
-  m: 16
-  ef_construction: 64
-  ef_search: 100
+  default_app_title: "Plateforme Relations (Light)"

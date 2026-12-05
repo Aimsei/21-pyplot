@@ -1,20 +1,451 @@
-"""Services du domaine identity_org (données de référence en lecture)."""
+"""Services métiers du domaine identity_org (profil, fiches de poste, onboarding, passation)."""
 
 from __future__ import annotations
 
+import uuid
+from datetime import UTC, datetime
+from typing import cast
+
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config_runtime import RuntimeConfig, UserRole
+from app.core.errors import ConflictError, NotFoundError
+from app.modules.auth_acl.models import SecurityGroup
+from app.modules.auth_acl.repositories import fetch_user_with_context
+from app.modules.auth_acl.schemas import AuthenticatedUser
+from app.modules.embeddings_client.services import EmbeddingsPort
 from app.modules.identity_org import repositories
-from app.modules.identity_org.schemas import DepartmentOut, ReferenceDataOut, SecurityGroupOut
+from app.modules.identity_org.models import Department, JobDescription, User
+from app.modules.identity_org.schemas import (
+    DepartmentOut,
+    HandoverInitiativeItem,
+    HandoverKitOut,
+    HandoverQuestionItem,
+    HandoverSuccessorSuggestion,
+    JobDescriptionCreateIn,
+    JobDescriptionOut,
+    JobDescriptionUpdateIn,
+    OnboardUserIn,
+    SecurityGroupOut,
+    UserAssignmentUpdateIn,
+    UserDirectoryItem,
+    UserProfileOut,
+)
+from app.modules.shield_fairness.repositories import get_user_7d_load
+from app.modules.shield_fairness.schemas import AvailabilityStatus, AvailabilityUpdateIn
+from app.modules.shield_fairness.services import (
+    compute_smoothing_multiplier,
+    validate_focus_window,
+)
+from app.modules.skills_profile.services import get_profile_skills
 
 
-async def get_reference_data(session: AsyncSession) -> ReferenceDataOut:
+async def list_departments(session: AsyncSession) -> list[DepartmentOut]:
     depts = await repositories.list_departments(session)
+    return [
+        DepartmentOut(
+            id=d.id,
+            code=d.code,
+            name=d.name,
+            site_location=d.site_location,
+            parent_department_id=d.parent_department_id,
+        )
+        for d in depts
+    ]
+
+
+async def list_security_groups(session: AsyncSession) -> list[SecurityGroupOut]:
     groups = await repositories.list_security_groups(session)
-    return ReferenceDataOut(
-        departments=[
-            DepartmentOut(id=d.id, code=d.code, name=d.name, site_location=d.site_location)
-            for d in depts
-        ],
-        groups=[SecurityGroupOut(id=g.id, code=g.code, name=g.name) for g in groups],
+    return [
+        SecurityGroupOut(id=g.id, code=g.code, name=g.name, description=g.description)
+        for g in groups
+    ]
+
+
+async def list_job_descriptions(
+    session: AsyncSession, department_id: uuid.UUID | None = None
+) -> list[JobDescriptionOut]:
+    rows = await repositories.list_job_descriptions(session, department_id=department_id)
+    return [
+        JobDescriptionOut(
+            id=jd.id,
+            department_id=jd.department_id,
+            department_name=dname,
+            title=jd.title,
+            summary=jd.summary,
+            responsibilities=jd.responsibilities,
+            updated_at=jd.updated_at,
+        )
+        for jd, dname in rows
+    ]
+
+
+async def create_job_description(
+    session: AsyncSession, embeddings: EmbeddingsPort, payload: JobDescriptionCreateIn
+) -> JobDescriptionOut:
+    dept = await session.get(Department, payload.department_id)
+    if dept is None:
+        raise NotFoundError("Département introuvable.")
+    vec = await embeddings.embed_one(
+        f"{payload.title}. {payload.summary} {payload.responsibilities}",
+        input_type="passage",
+    )
+    jd = JobDescription(
+        department_id=payload.department_id,
+        title=payload.title.strip(),
+        summary=payload.summary.strip(),
+        responsibilities=payload.responsibilities.strip(),
+        embedding=vec,
+    )
+    session.add(jd)
+    await session.commit()
+    await session.refresh(jd)
+    return JobDescriptionOut(
+        id=jd.id,
+        department_id=jd.department_id,
+        department_name=dept.name,
+        title=jd.title,
+        summary=jd.summary,
+        responsibilities=jd.responsibilities,
+        updated_at=jd.updated_at,
+    )
+
+
+async def update_job_description(
+    session: AsyncSession,
+    embeddings: EmbeddingsPort,
+    job_id: uuid.UUID,
+    payload: JobDescriptionUpdateIn,
+) -> JobDescriptionOut:
+    jd = await session.get(JobDescription, job_id)
+    if jd is None:
+        raise NotFoundError("Fiche de poste introuvable.")
+    if payload.department_id is not None:
+        dept = await session.get(Department, payload.department_id)
+        if dept is None:
+            raise NotFoundError("Département introuvable.")
+        jd.department_id = payload.department_id
+    else:
+        dept = await session.get(Department, jd.department_id)
+
+    text_changed = False
+    if payload.title is not None:
+        jd.title = payload.title.strip()
+        text_changed = True
+    if payload.summary is not None:
+        jd.summary = payload.summary.strip()
+        text_changed = True
+    if payload.responsibilities is not None:
+        jd.responsibilities = payload.responsibilities.strip()
+        text_changed = True
+
+    if text_changed:
+        jd.embedding = await embeddings.embed_one(
+            f"{jd.title}. {jd.summary} {jd.responsibilities}",
+            input_type="passage",
+        )
+    await session.commit()
+    await session.refresh(jd)
+    return JobDescriptionOut(
+        id=jd.id,
+        department_id=jd.department_id,
+        department_name=dept.name if dept else "",
+        title=jd.title,
+        summary=jd.summary,
+        responsibilities=jd.responsibilities,
+        updated_at=jd.updated_at,
+    )
+
+
+async def list_user_directory(
+    session: AsyncSession, *, include_groups: bool = False
+) -> list[UserDirectoryItem]:
+    rows = await repositories.list_directory(session, include_groups=include_groups)
+    return [
+        UserDirectoryItem(
+            id=u.id,
+            email=u.email,
+            full_name=u.full_name,
+            role=cast(UserRole, u.role),
+            hierarchy_level=u.hierarchy_level,
+            department_id=u.department_id,
+            department_name=dname,
+            job_description_id=u.job_description_id,
+            job_title=jtitle,
+            manager_id=u.manager_id,
+            availability_status=cast(AvailabilityStatus, u.availability_status),
+            departure_date=u.departure_date,
+            is_volunteer_reviewer=u.is_volunteer_reviewer,
+            group_codes=gcodes,
+        )
+        for u, dname, jtitle, gcodes in rows
+    ]
+
+
+async def get_my_profile(
+    session: AsyncSession,
+    runtime_config: RuntimeConfig,
+    current_user: AuthenticatedUser,
+) -> UserProfileOut:
+    ctx = await fetch_user_with_context(session, user_id=current_user.id)
+    if ctx is None:
+        raise NotFoundError("Profil utilisateur introuvable.")
+    user, dname, jtitle, groups = ctx
+    now = datetime.now(UTC)
+    load_7d = await get_user_7d_load(session, user.id, now)
+    shield = compute_smoothing_multiplier(
+        runtime_config,
+        load_7d=load_7d,
+        weekly_quota_max=user.weekly_quota_max,
+        availability_status=user.availability_status,
+        focus_until=user.focus_until,
+        now=now,
+    )
+    skills = await get_profile_skills(session, user.id)
+    role = cast(UserRole, user.role)
+    focus_cfg = runtime_config.shield_fairness.focus_mode
+    return UserProfileOut(
+        id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        role=role,
+        hierarchy_level=user.hierarchy_level,
+        department_id=user.department_id,
+        department_name=dname,
+        job_title=jtitle,
+        availability_status=shield.effective_availability,
+        focus_until=shield.focus_until,
+        max_focus_days_for_role=focus_cfg.max_duration_days_by_role[role],
+        default_focus_days=focus_cfg.default_duration_days,
+        weekly_quota_max=user.weekly_quota_max,
+        is_volunteer_reviewer=user.is_volunteer_reviewer,
+        departure_date=user.departure_date,
+        group_codes=sorted(g.code for g in groups),
+        shield=shield,
+        skills=skills,
+    )
+
+
+async def update_my_availability(
+    session: AsyncSession,
+    runtime_config: RuntimeConfig,
+    current_user: AuthenticatedUser,
+    payload: AvailabilityUpdateIn,
+) -> UserProfileOut:
+    user = await session.get(User, current_user.id)
+    if user is None:
+        raise NotFoundError("Profil introuvable.")
+    validated_focus_until = validate_focus_window(
+        runtime_config,
+        role=current_user.role,
+        availability_status=payload.availability_status,
+        focus_until=payload.focus_until,
+    )
+    user.availability_status = payload.availability_status
+    user.focus_until = validated_focus_until
+    user.weekly_quota_max = payload.weekly_quota_max
+    user.is_volunteer_reviewer = payload.is_volunteer_reviewer
+    await session.commit()
+    return await get_my_profile(session, runtime_config, current_user)
+
+
+async def onboard_user(
+    session: AsyncSession, runtime_config: RuntimeConfig, payload: OnboardUserIn
+) -> UserDirectoryItem:
+    normalized_email = str(payload.email).lower().strip()
+    existing = await session.scalar(select(User).where(User.email == normalized_email))
+    if existing is not None:
+        raise ConflictError("Un collaborateur avec cette adresse e-mail existe déjà.")
+
+    dept = await session.get(Department, payload.department_id)
+    if dept is None:
+        raise NotFoundError("Département introuvable.")
+    jtitle: str | None = None
+    if payload.job_description_id is not None:
+        jd = await session.get(JobDescription, payload.job_description_id)
+        if jd is None:
+            raise NotFoundError("Fiche de poste introuvable.")
+        jtitle = jd.title
+
+    user = User(
+        sso_subject=f"onboard-{uuid.uuid4()}",
+        email=normalized_email,
+        full_name=payload.full_name.strip(),
+        role=payload.role,
+        hierarchy_level=payload.hierarchy_level,
+        department_id=payload.department_id,
+        manager_id=payload.manager_id,
+        job_description_id=payload.job_description_id,
+        weekly_quota_max=(
+            payload.weekly_quota_max or runtime_config.shield_fairness.default_weekly_quota
+        ),
+        departure_date=payload.departure_date,
+        availability_status="open",
+        is_active=True,
+    )
+    session.add(user)
+    await session.flush()
+
+    gids = list(payload.group_ids)
+    if not gids:
+        default_grp = await session.scalar(
+            select(SecurityGroup).where(SecurityGroup.code == "GRP_ALL")
+        )
+        if default_grp is not None:
+            gids = [default_grp.id]
+    await repositories.replace_user_groups(session, user.id, gids)
+    await session.commit()
+
+    ctx = await fetch_user_with_context(session, user_id=user.id)
+    gcodes = sorted(g.code for g in ctx[3]) if ctx else []
+    return UserDirectoryItem(
+        id=user.id,
+        email=user.email,
+        full_name=user.full_name,
+        role=cast(UserRole, user.role),
+        hierarchy_level=user.hierarchy_level,
+        department_id=user.department_id,
+        department_name=dept.name,
+        job_description_id=user.job_description_id,
+        job_title=jtitle,
+        manager_id=user.manager_id,
+        availability_status="open",
+        departure_date=user.departure_date,
+        is_volunteer_reviewer=user.is_volunteer_reviewer,
+        group_codes=gcodes,
+    )
+
+
+async def update_user_assignment(
+    session: AsyncSession, user_id: uuid.UUID, payload: UserAssignmentUpdateIn
+) -> UserDirectoryItem:
+    user = await session.get(User, user_id)
+    if user is None:
+        raise NotFoundError("Collaborateur introuvable.")
+    if payload.department_id is not None:
+        if await session.get(Department, payload.department_id) is None:
+            raise NotFoundError("Département introuvable.")
+        user.department_id = payload.department_id
+    if payload.manager_id is not None:
+        user.manager_id = payload.manager_id
+    if payload.job_description_id is not None:
+        if await session.get(JobDescription, payload.job_description_id) is None:
+            raise NotFoundError("Fiche de poste introuvable.")
+        user.job_description_id = payload.job_description_id
+    if payload.role is not None:
+        user.role = payload.role
+    if payload.hierarchy_level is not None:
+        user.hierarchy_level = payload.hierarchy_level
+    if payload.clear_departure_date:
+        user.departure_date = None
+    elif payload.departure_date is not None:
+        user.departure_date = payload.departure_date
+    if payload.group_ids is not None:
+        await repositories.replace_user_groups(session, user.id, payload.group_ids)
+
+    await session.commit()
+    ctx = await fetch_user_with_context(session, user_id=user.id)
+    assert ctx is not None
+    u, dname, jtitle, groups = ctx
+    return UserDirectoryItem(
+        id=u.id,
+        email=u.email,
+        full_name=u.full_name,
+        role=cast(UserRole, u.role),
+        hierarchy_level=u.hierarchy_level,
+        department_id=u.department_id,
+        department_name=dname,
+        job_description_id=u.job_description_id,
+        job_title=jtitle,
+        manager_id=u.manager_id,
+        availability_status=cast(AvailabilityStatus, u.availability_status),
+        departure_date=u.departure_date,
+        is_volunteer_reviewer=u.is_volunteer_reviewer,
+        group_codes=sorted(g.code for g in groups),
+    )
+
+
+async def build_handover_kit(
+    session: AsyncSession,
+    viewer: AuthenticatedUser,
+    target_user_id: uuid.UUID,
+) -> HandoverKitOut:
+    """Construit le Kit de passation sous respect strict des ACL du manager lecteur."""
+    ctx = await fetch_user_with_context(session, user_id=target_user_id)
+    if ctx is None:
+        raise NotFoundError("Collaborateur introuvable.")
+    target, dname, jtitle, _ = ctx
+
+    skills = await get_profile_skills(session, target.id)
+    visible_skills = [s for s in skills if s.is_validated_by_user and not s.is_hidden_by_user]
+    skill_ids = [s.skill_id for s in visible_skills]
+
+    raw_inits = await repositories.get_visible_initiatives_for_user(
+        session, target.id, viewer.group_ids
+    )
+    init_map: dict[uuid.UUID, HandoverInitiativeItem] = {}
+    for init, role in raw_inits:
+        if init.id not in init_map:
+            init_map[init.id] = HandoverInitiativeItem(
+                id=init.id,
+                title=init.title,
+                status=init.status,
+                visibility=init.visibility,
+                roles=[role],
+            )
+        else:
+            init_map[init.id].roles.append(role)
+
+    questions = await repositories.get_referent_questions_for_user(session, target.id)
+    q_items = [
+        HandoverQuestionItem(
+            id=q.id,
+            question_text=q.question_text,
+            status=q.status,
+            usefulness_score=q.usefulness_score,
+            has_resolution_notes=bool(q.resolution_notes and q.resolution_notes.strip()),
+            created_at=q.created_at,
+        )
+        for q in questions
+    ]
+
+    cand_rows = await repositories.get_candidate_successor_skills(
+        session, excluded_user_id=target.id, target_skill_ids=skill_ids
+    )
+    grouped: dict[uuid.UUID, tuple[User, str, str | None, list[str]]] = {}
+    for cand, cdname, cjtitle, sname in cand_rows:
+        if cand.id not in grouped:
+            grouped[cand.id] = (cand, cdname, cjtitle, [sname])
+        elif sname not in grouped[cand.id][3]:
+            grouped[cand.id][3].append(sname)
+
+    denom = max(1, len(skill_ids))
+    suggestions = [
+        HandoverSuccessorSuggestion(
+            user_id=cand.id,
+            full_name=cand.full_name,
+            email=cand.email,
+            department_name=cdname,
+            job_title=cjtitle,
+            shared_skills=sorted(shared),
+            overlap_ratio=round(len(shared) / denom, 3),
+            same_department=(cand.department_id == target.department_id),
+        )
+        for cand, cdname, cjtitle, shared in grouped.values()
+    ]
+    suggestions.sort(key=lambda s: (s.overlap_ratio, s.same_department), reverse=True)
+
+    return HandoverKitOut(
+        user_id=target.id,
+        full_name=target.full_name,
+        email=target.email,
+        department_name=dname,
+        job_title=jtitle,
+        departure_date=target.departure_date,
+        validated_skills=[s.skill_name for s in visible_skills],
+        initiatives=list(init_map.values()),
+        recurring_questions=q_items,
+        suggested_successors=suggestions[:5],
+        generated_at=datetime.now(UTC),
     )

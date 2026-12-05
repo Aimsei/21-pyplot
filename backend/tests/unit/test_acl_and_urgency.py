@@ -1,8 +1,12 @@
-"""Tests unitaires du pre-filtering ACL et de la matrice d'urgences."""
+"""Tests unitaires d'isolation ACL, séparation double vecteur et matrice d'urgences."""
 
 from __future__ import annotations
 
+import ast
 import uuid
+from pathlib import Path
+
+from sqlalchemy.dialects import postgresql
 
 from app.core.config_runtime import RuntimeConfig
 from app.modules.auth_acl.services import (
@@ -10,93 +14,143 @@ from app.modules.auth_acl.services import (
     initiative_access_level,
     sql_private_initiative_filter,
     sql_public_initiative_filter,
-    sql_visible_initiative_filter,
 )
 
+BACKEND_APP = Path(__file__).resolve().parents[2] / "app"
 
-def test_public_initiative_always_full_access() -> None:
+
+def test_initiative_access_levels() -> None:
+    g_helios = uuid.uuid4()
+    g_aether = uuid.uuid4()
+    g_all = uuid.uuid4()
+
+    # Public : toujours full même sans groupe
     assert initiative_access_level([], "public", []) == "full"
+    assert initiative_access_level([g_all], "public", []) == "full"
+
+    # summary_only : summary si non habilité, full si habilité
+    assert initiative_access_level([], "summary_only", [g_aether]) == "summary"
+    assert initiative_access_level([g_all], "summary_only", [g_aether]) == "summary"
+    assert initiative_access_level([g_all, g_aether], "summary_only", [g_aether]) == "full"
+
+    # restricted : none si non habilité, full si habilité
+    assert initiative_access_level([], "restricted", [g_helios]) == "none"
+    assert initiative_access_level([g_all, g_aether], "restricted", [g_helios]) == "none"
+    assert initiative_access_level([g_all, g_helios], "restricted", [g_helios]) == "full"
 
 
-def test_summary_only_without_group_is_summary() -> None:
-    assert initiative_access_level([], "summary_only", [uuid.uuid4()]) == "summary"
+def test_sql_private_filter_is_false_without_groups() -> None:
+    expr = sql_private_initiative_filter([])
+    compiled = str(expr.compile(dialect=postgresql.dialect()))
+    assert compiled.lower() == "false"
 
 
-def test_summary_only_with_group_is_full() -> None:
+def test_sql_private_filter_uses_array_overlap() -> None:
     gid = uuid.uuid4()
-    assert initiative_access_level([gid], "summary_only", [gid]) == "full"
+    expr = sql_private_initiative_filter([gid])
+    compiled = str(expr.compile(dialect=postgresql.dialect()))
+    assert "&&" in compiled
+    assert "allowed_group_ids" in compiled
 
 
-def test_restricted_without_group_is_none() -> None:
-    assert initiative_access_level([], "restricted", [uuid.uuid4()]) == "none"
+def test_sql_public_filter_never_includes_restricted() -> None:
+    expr = sql_public_initiative_filter()
+    compiled = str(
+        expr.compile(dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True})
+    )
+    assert "restricted" not in compiled
+    assert "public" in compiled
+    assert "summary_only" in compiled
 
 
-def test_restricted_with_group_is_full() -> None:
-    gid = uuid.uuid4()
-    assert initiative_access_level([gid], "restricted", [gid]) == "full"
+def test_no_repository_function_queries_both_embedding_columns() -> None:
+    """Invariant backend/AGENTS.md : jamais public_embedding et private_embedding ensemble."""
+    repo_files = list(BACKEND_APP.glob("modules/*/repositories.py"))
+    assert repo_files, "Aucun repository trouvé"
+    for rfile in repo_files:
+        tree = ast.parse(rfile.read_text(encoding="utf-8"), filename=str(rfile))
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                # Ignore le docstring, inspecte tous les attributs et chaînes SQL du corps
+                body_nodes = node.body
+                if (
+                    body_nodes
+                    and isinstance(body_nodes[0], ast.Expr)
+                    and isinstance(body_nodes[0].value, ast.Constant)
+                    and isinstance(body_nodes[0].value.value, str)
+                ):
+                    body_nodes = body_nodes[1:]
+                refs: set[str] = set()
+                for stmt in body_nodes:
+                    for sub in ast.walk(stmt):
+                        if isinstance(sub, ast.Attribute) and sub.attr in (
+                            "public_embedding",
+                            "private_embedding",
+                        ):
+                            refs.add(sub.attr)
+                        elif isinstance(sub, ast.Constant) and isinstance(sub.value, str):
+                            if "public_embedding" in sub.value:
+                                refs.add("public_embedding")
+                            if "private_embedding" in sub.value:
+                                refs.add("private_embedding")
+                assert len(refs) < 2, (
+                    f"Violation invariant vectoriel dans {rfile.name}:{node.name} : "
+                    "public_embedding et private_embedding dans la même fonction SQL"
+                )
 
 
-def test_public_filter_sql() -> None:
-    clause = sql_public_initiative_filter()
-    assert clause is not None
+def test_urgency_matrix_blocks_intern_to_director(runtime_config_dev: RuntimeConfig) -> None:
+    # Stagiaire (niv 1) -> Directeur (niv 5) : normal autorisé, high/critical bloqués
+    assert (
+        check_urgency_permission(
+            runtime_config_dev,
+            requester_role="intern",
+            requester_level=1,
+            target_level=5,
+            urgency_level="normal",
+        ).allowed
+        is True
+    )
 
-
-def test_private_filter_empty_groups_is_false() -> None:
-    clause = sql_private_initiative_filter([])
-    # Sans groupes, le filtre privé doit être FALSE (aucune fuite)
-    compiled = str(clause.compile(compile_kwargs={"literal_binds": True}))
-    assert "false" in compiled.lower()
-
-
-def test_visible_filter_hides_restricted_without_group() -> None:
-    clause = sql_visible_initiative_filter([])
-    compiled = str(clause.compile(compile_kwargs={"literal_binds": True}))
-    assert "restricted" not in compiled.lower()
-
-
-def test_urgency_normal_always_allowed(runtime_config_dev: RuntimeConfig) -> None:
-    result = check_urgency_permission(
+    res_high = check_urgency_permission(
         runtime_config_dev,
         requester_role="intern",
         requester_level=1,
         target_level=5,
-        urgency_level="normal",
+        urgency_level="high",
     )
-    assert result.allowed is True
+    assert res_high.allowed is False
+    assert res_high.reason is not None
 
-
-def test_urgency_intern_cannot_send_high(runtime_config_dev: RuntimeConfig) -> None:
-    result = check_urgency_permission(
+    res_crit = check_urgency_permission(
         runtime_config_dev,
         requester_role="intern",
         requester_level=1,
         target_level=2,
-        urgency_level="high",
+        urgency_level="critical",
     )
-    assert result.allowed is False
+    assert res_crit.allowed is False
 
 
-def test_urgency_hierarchy_delta_blocked(runtime_config_dev: RuntimeConfig) -> None:
-    result = check_urgency_permission(
+def test_urgency_matrix_requires_reason_for_critical(runtime_config_dev: RuntimeConfig) -> None:
+    denied = check_urgency_permission(
         runtime_config_dev,
         requester_role="employee",
-        requester_level=1,
-        target_level=5,  # delta +4 > max 2 pour employee
-        urgency_level="high",
-    )
-    assert result.allowed is False
-    assert "hiérarchique" in (result.reason or "")
-
-
-def test_urgency_critical_requires_reason(runtime_config_dev: RuntimeConfig) -> None:
-    result = check_urgency_permission(
-        runtime_config_dev,
-        requester_role="expert",
-        requester_level=3,
-        target_level=4,
+        requester_level=2,
+        target_level=3,
         urgency_level="critical",
-        urgency_reason=None,
+        urgency_reason="   ",
         require_reason_check=True,
     )
-    assert result.allowed is False
-    assert "justification" in (result.reason or "")
+    assert denied.allowed is False
+
+    allowed = check_urgency_permission(
+        runtime_config_dev,
+        requester_role="employee",
+        requester_level=2,
+        target_level=3,
+        urgency_level="critical",
+        urgency_reason="Incident production certificat expiré",
+        require_reason_check=True,
+    )
+    assert allowed.allowed is True

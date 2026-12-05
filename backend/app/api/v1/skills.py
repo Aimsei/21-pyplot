@@ -1,35 +1,66 @@
-"""Routes du domaine skills_profile."""
+"""Routes des référentiels partagés (`/skills`, `/departments`, `/security-groups`, `/users/directory`)."""
 
 from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps_auth import CurrentUser
-from app.core.deps import DbSession
-from app.modules.skills_profile.schemas import (
-    SkillActionIn,
-    SkillClaimIn,
-    UserSkillOut,
+from app.core.deps import get_current_user, get_db_session
+from app.modules.auth_acl.schemas import AuthenticatedUser
+from app.modules.identity_org import services as org_services
+from app.modules.identity_org.schemas import (
+    DepartmentOut,
+    JobDescriptionOut,
+    SecurityGroupOut,
+    UserDirectoryItem,
 )
-from app.modules.skills_profile.services import act_on_skill, claim_skill, list_my_skills
+from app.modules.skills_profile import services as skill_services
+from app.modules.skills_profile.schemas import SkillOut
 
-router = APIRouter(prefix="/skills", tags=["skills"])
-
-
-@router.get("/me", response_model=list[UserSkillOut])
-async def my_skills(db: DbSession, user: CurrentUser) -> list[UserSkillOut]:
-    return await list_my_skills(db, user)
+router = APIRouter(tags=["reference"])
 
 
-@router.post("/claim", response_model=UserSkillOut, status_code=201)
-async def claim(db: DbSession, user: CurrentUser, payload: SkillClaimIn) -> UserSkillOut:
-    return await claim_skill(db, user, payload)
+@router.get("/skills", response_model=list[SkillOut])
+async def list_skills(
+    q: str | None = Query(default=None),
+    session: AsyncSession = Depends(get_db_session),
+    _current_user: AuthenticatedUser = Depends(get_current_user),
+) -> list[SkillOut]:
+    return await skill_services.search_catalog_skills(session, query=q)
 
 
-@router.post("/{skill_id}/action", status_code=204)
-async def action(
-    skill_id: uuid.UUID, db: DbSession, user: CurrentUser, payload: SkillActionIn
-) -> None:
-    await act_on_skill(db, user, str(skill_id), payload)
+@router.get("/departments", response_model=list[DepartmentOut])
+async def list_departments(
+    session: AsyncSession = Depends(get_db_session),
+    _current_user: AuthenticatedUser = Depends(get_current_user),
+) -> list[DepartmentOut]:
+    return await org_services.list_departments(session)
+
+
+@router.get("/job-descriptions", response_model=list[JobDescriptionOut])
+async def list_job_descriptions_public(
+    department_id: uuid.UUID | None = Query(default=None),
+    session: AsyncSession = Depends(get_db_session),
+    _current_user: AuthenticatedUser = Depends(get_current_user),
+) -> list[JobDescriptionOut]:
+    return await org_services.list_job_descriptions(session, department_id=department_id)
+
+
+@router.get("/security-groups", response_model=list[SecurityGroupOut])
+async def list_security_groups(
+    session: AsyncSession = Depends(get_db_session),
+    _current_user: AuthenticatedUser = Depends(get_current_user),
+) -> list[SecurityGroupOut]:
+    return await org_services.list_security_groups(session)
+
+
+@router.get("/users/directory", response_model=list[UserDirectoryItem])
+async def list_directory(
+    session: AsyncSession = Depends(get_db_session),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+) -> list[UserDirectoryItem]:
+    return await org_services.list_user_directory(
+        session, include_groups=current_user.is_manager_or_admin
+    )

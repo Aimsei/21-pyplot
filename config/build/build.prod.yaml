@@ -1,8 +1,9 @@
-# Configuration BUILD — Production On-Premise / Air-Gapped (BAAI/bge-m3, 1024 dim)
+# Configuration BUILD — Profil production On-Premise / Air-Gapped (BAAI/bge-m3 1024d)
+# Utilisée UNIQUEMENT lors du `docker build` (jamais de secret ni de règle métier runtime).
 
 app:
-  name: "expert-finder"
-  version: "1.0.0"
+  name: "relations-platform"
+  version: "0.1.0"
   environment_profile: "prod"
 
 embedding:
@@ -10,13 +11,13 @@ embedding:
   model_name: "BAAI/bge-m3"
   dimension: 1024
   device: "cpu"
-  max_seq_length: 8192
+  max_seq_length: 512
   normalize_embeddings: true
   cache_dir: "/models"
   offline_at_runtime: true
 
 connectors_build:
-  enable_ldap_driver: true
+  enable_ldap_driver: false
   enable_kerberos: false
   enable_sharepoint_sdk: false
 
@@ -27,9 +28,4 @@ ports:
   db_internal: 5432
 
 branding:
-  default_app_title: "Expert Finder"
-
-hnsw:
-  m: 16
-  ef_construction: 100
-  ef_search: 200
+  default_app_title: "Plateforme Relations"

@@ -1,61 +1,111 @@
-"""Modèles SQLAlchemy du domaine questions_rerouting."""
+"""Modèles ORM du domaine questions_rerouting (questions, votes, redirections)."""
 
 from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
-from sqlalchemy.dialects.postgresql import JSONB, UUID
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    func,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR, UUID
+from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.base import Base, TimestampMixin, UUIDMixin, utc_now
+from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 
-class Question(UUIDMixin, TimestampMixin, Base):
+class Question(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Question posée en langage naturel, temporalité et compte-rendu libre."""
+
     __tablename__ = "questions"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('open', 'resolved', 'unresolved', 'unknown')",
+            name="questions_status_valid",
+        ),
+    )
 
-    author_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    author_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    department_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("departments.id", ondelete="SET NULL"), nullable=True
     )
     question_text: Mapped[str] = mapped_column(Text, nullable=False)
-    status: Mapped[str] = mapped_column(
-        String(32), nullable=False, server_default="open"
-    )  # open | resolved | expired
-    is_temporary: Mapped[bool] = mapped_column(nullable=False, server_default="true")
-    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    embedding = mapped_column(Vector(384), nullable=True)  # Vector(dim)
-    tsv: Mapped[str | None] = mapped_column(nullable=True)  # TSVECTOR
-    usefulness_score: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    final_referent_id: Mapped[uuid.UUID | None] = mapped_column(
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(), nullable=True)
+    tsv: Mapped[Any] = mapped_column(TSVECTOR, nullable=True)
+
+    initial_referent_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
-    resolution_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
-    resolution_links: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default="[]")
-    resolution_attachment_ref: Mapped[str | None] = mapped_column(String(255), nullable=True)
-
-    rerouting_hops: Mapped[list[ReroutingHop]] = relationship(
-        back_populates="question", cascade="all, delete-orphan", order_by="ReroutingHop.hop_order"
+    final_referent_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="open")
+
+    # Compte-rendu optionnel en format libre (rempli uniquement par le demandeur)
+    resolution_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    resolution_links: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list)
+    resolution_attachment_ref: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+    is_temporary: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    is_expired: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    usefulness_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
-class ReroutingHop(UUIDMixin, Base):
-    __tablename__ = "rerouting_hops"
+class QuestionVote(Base):
+    """Vote d'utilité idempotent par utilisateur sur une question passée."""
+
+    __tablename__ = "question_votes"
 
     question_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("questions.id", ondelete="CASCADE"), nullable=False
+        UUID(as_uuid=True), ForeignKey("questions.id", ondelete="CASCADE"), primary_key=True
     )
-    from_user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
-    to_user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
-    )
-    hop_order: Mapped[int] = mapped_column(Integer, nullable=False)
-    feedback: Mapped[str | None] = mapped_column(String(32), nullable=True)  # positive | negative
+    is_useful: Mapped[bool] = mapped_column(Boolean, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=utc_now, nullable=False
+        DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
-    question: Mapped[Question] = relationship(back_populates="rerouting_hops")
+
+class QuestionReroute(UUIDPrimaryKeyMixin, Base):
+    """Saut de redirection dans une chaîne de rerouting (A -> B -> C)."""
+
+    __tablename__ = "question_reroutes"
+    __table_args__ = (
+        CheckConstraint("from_user_id <> to_user_id", name="question_reroutes_distinct_users"),
+        CheckConstraint("step_order >= 1", name="question_reroutes_step_positive"),
+    )
+
+    question_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("questions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    from_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    to_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    redirected_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    step_order: Mapped[int] = mapped_column(Integer, nullable=False)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

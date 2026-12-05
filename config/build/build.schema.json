@@ -1,61 +1,192 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Build Configuration Schema",
-  "description": "Schéma de validation pour le fichier de configuration BUILD",
-  "type": "object",
-  "required": ["version", "embeddings", "connectors", "optimization"],
-  "properties": {
-    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
-    "embeddings": {
-      "type": "object",
-      "required": ["model_name", "dimensions", "device"],
+  "$defs": {
+    "BuildAppInfo": {
+      "additionalProperties": false,
       "properties": {
-        "model_name": { "type": "string", "minLength": 1 },
-        "model_revision": { "type": "string" },
-        "dimensions": { "type": "integer", "minimum": 1, "maximum": 4096 },
-        "max_seq_length": { "type": "integer", "minimum": 1 },
-        "device": { "type": "string", "enum": ["cpu", "cuda"] },
-        "batch_size": { "type": "integer", "minimum": 1 }
-      }
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        },
+        "environment_profile": {
+          "default": "dev",
+          "enum": [
+            "dev",
+            "prod",
+            "airgapped"
+          ],
+          "title": "Environment Profile",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "BuildAppInfo",
+      "type": "object"
     },
-    "connectors": {
-      "type": "object",
+    "BuildBrandingConfig": {
+      "additionalProperties": false,
       "properties": {
-        "ldap_enabled": { "type": "boolean" },
-        "kerberos_enabled": { "type": "boolean" },
-        "jira_enabled": { "type": "boolean" },
-        "gitlab_enabled": { "type": "boolean" },
-        "sharepoint_enabled": { "type": "boolean" },
-        "teams_enabled": { "type": "boolean" },
-        "slack_enabled": { "type": "boolean" },
-        "mattermost_enabled": { "type": "boolean" },
-        "tchap_enabled": { "type": "boolean" }
-      }
+        "default_app_title": {
+          "default": "Plateforme Relations",
+          "title": "Default App Title",
+          "type": "string"
+        }
+      },
+      "title": "BuildBrandingConfig",
+      "type": "object"
+    },
+    "BuildConnectorsConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "enable_ldap_driver": {
+          "default": false,
+          "title": "Enable Ldap Driver",
+          "type": "boolean"
+        },
+        "enable_kerberos": {
+          "default": false,
+          "title": "Enable Kerberos",
+          "type": "boolean"
+        },
+        "enable_sharepoint_sdk": {
+          "default": false,
+          "title": "Enable Sharepoint Sdk",
+          "type": "boolean"
+        }
+      },
+      "title": "BuildConnectorsConfig",
+      "type": "object"
+    },
+    "BuildEmbeddingConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "enum": [
+            "hash_local",
+            "fastembed",
+            "sentence_transformers"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "model_name": {
+          "minLength": 1,
+          "title": "Model Name",
+          "type": "string"
+        },
+        "dimension": {
+          "maximum": 4096,
+          "minimum": 64,
+          "title": "Dimension",
+          "type": "integer"
+        },
+        "device": {
+          "default": "cpu",
+          "enum": [
+            "cpu",
+            "cuda"
+          ],
+          "title": "Device",
+          "type": "string"
+        },
+        "max_seq_length": {
+          "default": 512,
+          "maximum": 8192,
+          "minimum": 64,
+          "title": "Max Seq Length",
+          "type": "integer"
+        },
+        "normalize_embeddings": {
+          "default": true,
+          "title": "Normalize Embeddings",
+          "type": "boolean"
+        },
+        "cache_dir": {
+          "default": "/models",
+          "title": "Cache Dir",
+          "type": "string"
+        },
+        "offline_at_runtime": {
+          "default": true,
+          "title": "Offline At Runtime",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "provider",
+        "model_name",
+        "dimension"
+      ],
+      "title": "BuildEmbeddingConfig",
+      "type": "object"
+    },
+    "BuildPortsConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "backend_internal": {
+          "default": 8000,
+          "maximum": 65535,
+          "minimum": 1024,
+          "title": "Backend Internal",
+          "type": "integer"
+        },
+        "embeddings_internal": {
+          "default": 8001,
+          "maximum": 65535,
+          "minimum": 1024,
+          "title": "Embeddings Internal",
+          "type": "integer"
+        },
+        "frontend_http": {
+          "default": 8080,
+          "maximum": 65535,
+          "minimum": 80,
+          "title": "Frontend Http",
+          "type": "integer"
+        },
+        "db_internal": {
+          "default": 5432,
+          "maximum": 65535,
+          "minimum": 1024,
+          "title": "Db Internal",
+          "type": "integer"
+        }
+      },
+      "title": "BuildPortsConfig",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Configuration complète figée au moment du build Docker.",
+  "properties": {
+    "app": {
+      "$ref": "#/$defs/BuildAppInfo"
+    },
+    "embedding": {
+      "$ref": "#/$defs/BuildEmbeddingConfig"
+    },
+    "connectors_build": {
+      "$ref": "#/$defs/BuildConnectorsConfig"
+    },
+    "ports": {
+      "$ref": "#/$defs/BuildPortsConfig"
     },
     "branding": {
-      "type": "object",
-      "properties": {
-        "app_name": { "type": "string" },
-        "primary_color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
-        "logo_path": { "type": "string" }
-      }
-    },
-    "optimization": {
-      "type": "object",
-      "required": ["cpu_only", "preload_model_at_build"],
-      "properties": {
-        "cpu_only": { "type": "boolean" },
-        "quantize_model": { "type": "boolean" },
-        "preload_model_at_build": { "type": "boolean" }
-      }
-    },
-    "metadata": {
-      "type": "object",
-      "properties": {
-        "build_date": { "type": "string" },
-        "git_commit": { "type": "string" },
-        "image_registry": { "type": "string" }
-      }
+      "$ref": "#/$defs/BuildBrandingConfig"
     }
-  }
+  },
+  "required": [
+    "app",
+    "embedding"
+  ],
+  "title": "BuildConfig",
+  "type": "object"
 }

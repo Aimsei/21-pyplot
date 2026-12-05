@@ -13,6 +13,7 @@ from typing import Any, cast
 
 import jwt
 from sqlalchemy import ColumnElement, and_, false, or_
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.expression import literal
 
@@ -27,6 +28,23 @@ from app.modules.auth_acl.schemas import (
     UrgencyCheckResult,
 )
 from app.modules.initiatives.models import Initiative
+
+_DEMO_HINTS: dict[str, str] = {
+    "claire.dubois@demo.local": "Salariée non habilitée (test isolation ACL)",
+    "lucas.martin@demo.local": "Stagiaire niv. 1 (test blocage urgence)",
+    "nadia.benali@demo.local": "Experte sur-sollicitée (6/5 cette semaine)",
+    "julien.mercier@demo.local": "Expert PKI/HSM #2 (remonte par lissage)",
+    "marc.delacroix@demo.local": "Habilité HELIOS (projet restreint + PQC)",
+    "thomas.leroy@demo.local": "Expert en mode Focus",
+    "sophie.morel@demo.local": "Experte Urgences uniquement",
+    "antoine.roux@demo.local": "Départ J+25 (Kit de passation)",
+    "helene.garnier@demo.local": "Manager Cyber (validation idées, HELIOS)",
+    "olivier.chevalier@demo.local": "Manager Embarqué (AETHER, passation)",
+    "valerie.renaud@demo.local": "Manager Data (validation idées)",
+    "philippe.moreau@demo.local": "Directeur Technique (toutes habilitations)",
+    "ines.fontaine@demo.local": "Juridique / ITAR / RGPD (Esprit critique)",
+    "admin@demo.local": "Administrateur (config active, purge RGPD)",
+}
 
 
 def initiative_access_level(
@@ -48,14 +66,14 @@ def initiative_access_level(
 
 
 def sql_public_initiative_filter() -> ColumnElement[bool]:
-    """Prédicat de pre-filtering pour l'index PUBLIC (public_embedding / public_tsv uniquement)."""
+    """Prédicat de pre-filtering pour l'index PUBLIC (`public_embedding` / `public_tsv` uniquement)."""
     return Initiative.visibility.in_(["public", "summary_only"])
 
 
 def sql_private_initiative_filter(
     viewer_group_ids: Sequence[uuid.UUID],
 ) -> ColumnElement[bool]:
-    """Prédicat de pre-filtering strict pour l'index PRIVÉ (private_embedding / private_tsv).
+    """Prédicat de pre-filtering strict pour l'index PRIVÉ (`private_embedding` / `private_tsv`).
 
     Retourne `FALSE` si l'utilisateur ne dispose d'aucun groupe d'habilitation.
     """
@@ -82,6 +100,12 @@ def sql_visible_initiative_filter(
             Initiative.allowed_group_ids.op("&&")(group_array),
         ),
     )
+
+
+def has_pg_uuid_overlap_param(viewer_group_ids: Sequence[uuid.UUID]) -> tuple[str, list[uuid.UUID]]:
+    """Aide typée pour requêtes SQL explicites `allowed_group_ids && CAST(:gids AS uuid[])`."""
+    _ = PG_UUID
+    return "allowed_group_ids && CAST(:viewer_group_ids AS uuid[])", list(viewer_group_ids)
 
 
 def check_urgency_permission(
@@ -189,15 +213,17 @@ async def resolve_current_user(
     authorization_header: str | None,
     dev_user_id_header: str | None,
     dev_user_email_header: str | None,
+    dev_user_cookie: str | None,
 ) -> AuthenticatedUser:
     """Résout l'utilisateur courant selon `auth.mode` (`dev_local` ou `oidc`)."""
     ctx = None
     extra_group_codes: list[str] = []
 
     if runtime_config.auth.mode == "dev_local":
-        if dev_user_id_header:
+        raw_id = dev_user_id_header or dev_user_cookie
+        if raw_id:
             try:
-                parsed_id = uuid.UUID(dev_user_id_header.strip())
+                parsed_id = uuid.UUID(raw_id.strip())
             except ValueError as exc:
                 raise UnauthorizedError("Identifiant utilisateur dev invalide.") from exc
             ctx = await repositories.fetch_user_with_context(session, user_id=parsed_id)
@@ -210,7 +236,9 @@ async def resolve_current_user(
                 session, email=runtime_config.auth.dev_default_user_email
             )
         if ctx is None:
-            raise UnauthorizedError("Utilisateur de démonstration introuvable. Exécutez le seed.")
+            raise UnauthorizedError(
+                "Utilisateur de démonstration introuvable. Exécutez le seed initial."
+            )
     else:
         if not authorization_header or not authorization_header.lower().startswith("bearer "):
             raise UnauthorizedError("En-tête Authorization Bearer OIDC manquant.")
@@ -270,6 +298,7 @@ async def list_dev_users(
             job_title=job_title,
             availability_status=u.availability_status,
             group_codes=gcodes,
+            demo_hint=_DEMO_HINTS.get(u.email, f"Rôle {u.role}"),
         )
         for u, dept_name, job_title, gcodes in rows
     ]

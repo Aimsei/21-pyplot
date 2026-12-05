@@ -14,9 +14,10 @@ from app.api.router import api_router
 from app.core.config_build import BuildConfig, load_build_config
 from app.core.config_runtime import RuntimeConfig, load_runtime_config
 from app.core.errors import register_exception_handlers
+from app.core.logging import configure_logging
 from app.core.session import build_engine_from_env
 from app.core.settings import EnvSettings
-from app.modules.compliance_jobs.services import run_all_compliance_jobs
+from app.modules.compliance_jobs.services import run_gdpr_purge, run_maintenance_jobs
 from app.modules.embeddings_client.services import EmbeddingsPort, HttpEmbeddingsClient
 
 logger = logging.getLogger(__name__)
@@ -32,8 +33,9 @@ def create_app(
 ) -> FastAPI:
     """Construit l'app FastAPI avec configs validées et dépendances injectables."""
     env = env_settings or EnvSettings()
-    logging.basicConfig(level=getattr(logging, env.log_level.upper(), logging.INFO))
+    configure_logging(env.log_level)
 
+    # Validation fail-fast AVANT l'ouverture des routes
     bcfg = build_config or load_build_config(env.build_config_path)
     rcfg = runtime_config or load_runtime_config(env.runtime_config_path)
 
@@ -53,31 +55,31 @@ def create_app(
         app.state.embeddings_client = emb
 
         logger.info(
-            "Backend démarré — build=%s runtime_hash=%s auth=%s",
-            bcfg.app.version,
-            rcfg.content_hash()[:12],
-            rcfg.auth.mode,
+            "Backend démarré avec configurations BUILD et RUNTIME validées",
+            extra={
+                "structured": {
+                    "app_version": bcfg.app.version,
+                    "embedding_provider": bcfg.embedding.provider,
+                    "embedding_model": bcfg.embedding.model_name,
+                    "embedding_dimension": bcfg.embedding.dimension,
+                    "auth_mode": rcfg.auth.mode,
+                    "manager_validation_required": rcfg.initiatives.manager_validation_required,
+                    "rgpd_ttl_days": rcfg.compliance.solicitation_nominative_ttl_days,
+                    "runtime_hash": rcfg.content_hash()[:12],
+                }
+            },
         )
 
         scheduler: AsyncIOScheduler | None = None
         if enable_scheduler and rcfg.compliance.enable_background_scheduler:
             scheduler = AsyncIOScheduler()
-            scheduler.add_job(
-                run_all_compliance_jobs,
-                "interval",
-                hours=24,
-                args=[],
-                id="compliance_daily",
-                kwargs={"rcfg": rcfg},
-            )
 
-            # APScheduler ne peut pas passer de session async directement : wrapper
-            async def _job() -> None:
+            async def _compliance_job() -> None:
                 async with session_factory() as session:
-                    await run_all_compliance_jobs(session, rcfg)
+                    await run_gdpr_purge(session, rcfg)
+                    await run_maintenance_jobs(session)
 
-            scheduler.remove_all_jobs()
-            scheduler.add_job(_job, "interval", hours=24, id="compliance_daily")
+            scheduler.add_job(_compliance_job, "interval", hours=24, id="compliance_daily")
             scheduler.start()
 
         try:

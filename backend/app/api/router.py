@@ -10,8 +10,9 @@ from app.api.v1 import (
     config,
     health,
     initiatives,
+    manager,
+    profile,
     questions,
-    references,
     search,
     skills,
 )
@@ -23,6 +24,7 @@ api_router.include_router(auth.router)
 api_router.include_router(search.router)
 api_router.include_router(questions.router)
 api_router.include_router(initiatives.router)
+api_router.include_router(profile.router)
 api_router.include_router(skills.router)
-api_router.include_router(references.router)
+api_router.include_router(manager.router)
 api_router.include_router(admin.router)

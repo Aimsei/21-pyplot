@@ -1,0 +1,68 @@
+# ============================================================
+# Configuration RUNTIME — Couche 20% sur-mesure (montée en volume)
+# ============================================================
+# Ce fichier est monté en lecture seule dans les conteneurs backend/frontend.
+# Il est lu et validé strictement au démarrage. Le serveur refuse de démarrer
+# si une règle critique est invalide ou manquante.
+# ============================================================
+
+# --- Identité & Connexion SI ---
+identity:
+  sso:
+    provider: "oidc"                 # "oidc" ou "saml"
+    oidc_issuer_url: "https://sso.client.example.com/realms/main"
+    oidc_client_id: "expert-finder"
+    oidc_redirect_uri: "https://app.client.example.com/auth/callback"
+    # client_secret est injecté via variable d'environnement, jamais en clair ici
+  endpoints:
+    ldap_url: "ldaps://ldap.client.example.com:636"
+    sirh_api_url: "https://sirh-api.client.example.com/api/v2"
+    jira_url: "https://jira.client.example.com"
+    gitlab_url: "https://gitlab.client.example.com"
+    sharepoint_url: "https://sharepoint.client.example.com"
+  messaging:
+    default_tool: "teams"            # "teams", "slack", "mattermost", "tchap", "email"
+    teams_webhook_base: "https://outlook.office.com/webhook/..."
+    slack_webhook_base: "https://hooks.slack.com/services/..."
+    email_smtp_host: "smtp.client.example.com"
+
+# --- Gouvernance des Projets & Idées ---
+governance:
+  idea_publication_mode: "manager_validation"  # "manager_validation" ou "open_base"
+  confidentiality_levels_enabled: ["public", "summary_only", "restricted"]
+  status_labels:
+    idee: "Idée"
+    en_cadrage: "En cadrage"
+    en_cours: "En cours"
+    deploye: "Déployé"
+    archive: "Archivé"
+  archive_requires_reason: true
+
+# --- Règles du Bouclier & Équité ---
+shield:
+  default_weekly_quota: 10           # Sollicitations avant lissage
+  smoothing_curve: "linear"          # "linear", "exponential", "step"
+  smoothing_factor: 0.5              # Multiplicateur max appliqué au score
+  focus_max_duration_days_by_role:
+    default: 14                      # 2 semaines par défaut
+    manager: 7                       # 1 semaine pour les managers
+    intern: 21                       # 3 semaines pour les stagiaires
+  urgency_matrix:                    # Qui peut envoyer une urgence à qui
+    - { from_level: 1, to_level_max: 5 }
+    - { from_level: 3, to_level_max: 3 }
+    - { from_level: 5, to_level_max: 1 }
+
+# --- Temporalité & Conformité ---
+compliance:
+  retention_nominative_days: 30      # Purge RGPD/CSE après 30 jours glissants
+  temporary_question_default_ttl_days: 90
+  anonymization_enabled: true
+
+# --- Pondérations du Scoring ---
+scoring_weights:
+  project_relevance: 0.35
+  skill_match: 0.30
+  job_title_match: 0.15
+  rerouting_history: 0.10
+  freshness: 0.05
+  shield_multiplier: 0.05            # Impact du lissage (pondéré séparément)

@@ -1,0 +1,48 @@
+# ============================================================
+# Configuration BUILD — Compilation & Empaquetage des images
+# ============================================================
+# Ce fichier est utilisé UNIQUEMENT lors du build des images Docker.
+# Il ne contient JAMAIS de secrets, mots de passe, URLs internes client,
+# ni règles métier modifiables en production.
+# ============================================================
+
+version: "1.0.0"
+
+# --- Modèle d'embeddings local à embarquer dans l'image `embeddings` ---
+embeddings:
+  model_name: "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+  model_revision: "main"
+  dimensions: 384                    # Doit correspondre au schéma PostgreSQL (vector(384))
+  max_seq_length: 512
+  device: "cpu"                      # "cpu" ou "cuda"
+  batch_size: 32
+
+# --- Paquets de connecteurs optionnels à compiler dans l'image backend ---
+connectors:
+  ldap_enabled: true                 # Pilotes LDAP/Kerberos
+  kerberos_enabled: false
+  jira_enabled: true
+  gitlab_enabled: true
+  sharepoint_enabled: false
+  teams_enabled: true
+  slack_enabled: true
+  mattermost_enabled: false
+  tchap_enabled: false
+
+# --- Identité visuelle de base (marque blanche compilée) ---
+branding:
+  app_name: "Expert Finder"
+  primary_color: "#2563eb"
+  logo_path: "assets/logo.svg"       # Relatif au contexte de build
+
+# --- Flags d'optimisation ---
+optimization:
+  cpu_only: true
+  quantize_model: true               # Réduction de la taille du modèle en mémoire
+  preload_model_at_build: true       # Télécharge le modèle pendant le build (air-gapped)
+
+# --- Informations de versionning ---
+metadata:
+  build_date: "auto"
+  git_commit: "auto"
+  image_registry: "local"            # Pas de push vers un registre externe en air-gapped

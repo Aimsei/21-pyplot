@@ -1,0 +1,108 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Runtime Configuration Schema",
+  "description": "Schéma de validation pour le fichier de configuration RUNTIME (couche 20%)",
+  "type": "object",
+  "required": ["identity", "governance", "shield", "compliance", "scoring_weights"],
+  "properties": {
+    "identity": {
+      "type": "object",
+      "required": ["sso", "endpoints", "messaging"],
+      "properties": {
+        "sso": {
+          "type": "object",
+          "required": ["provider"],
+          "properties": {
+            "provider": { "type": "string", "enum": ["oidc", "saml"] },
+            "oidc_issuer_url": { "type": "string", "format": "uri" },
+            "oidc_client_id": { "type": "string" },
+            "oidc_redirect_uri": { "type": "string", "format": "uri" }
+          }
+        },
+        "endpoints": {
+          "type": "object",
+          "properties": {
+            "ldap_url": { "type": "string" },
+            "sirh_api_url": { "type": "string", "format": "uri" },
+            "jira_url": { "type": "string", "format": "uri" },
+            "gitlab_url": { "type": "string", "format": "uri" },
+            "sharepoint_url": { "type": "string", "format": "uri" }
+          }
+        },
+        "messaging": {
+          "type": "object",
+          "required": ["default_tool"],
+          "properties": {
+            "default_tool": { "type": "string", "enum": ["teams", "slack", "mattermost", "tchap", "email"] },
+            "teams_webhook_base": { "type": "string" },
+            "slack_webhook_base": { "type": "string" },
+            "email_smtp_host": { "type": "string" }
+          }
+        }
+      }
+    },
+    "governance": {
+      "type": "object",
+      "required": ["idea_publication_mode", "confidentiality_levels_enabled"],
+      "properties": {
+        "idea_publication_mode": { "type": "string", "enum": ["manager_validation", "open_base"] },
+        "confidentiality_levels_enabled": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["public", "summary_only", "restricted"] }
+        },
+        "status_labels": { "type": "object" },
+        "archive_requires_reason": { "type": "boolean" }
+      }
+    },
+    "shield": {
+      "type": "object",
+      "required": ["default_weekly_quota", "smoothing_curve", "focus_max_duration_days_by_role", "urgency_matrix"],
+      "properties": {
+        "default_weekly_quota": { "type": "integer", "minimum": 1 },
+        "smoothing_curve": { "type": "string", "enum": ["linear", "exponential", "step"] },
+        "smoothing_factor": { "type": "number", "minimum": 0, "maximum": 1 },
+        "focus_max_duration_days_by_role": {
+          "type": "object",
+          "required": ["default"],
+          "properties": {
+            "default": { "type": "integer", "minimum": 1 },
+            "manager": { "type": "integer", "minimum": 1 },
+            "intern": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "urgency_matrix": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["from_level", "to_level_max"],
+            "properties": {
+              "from_level": { "type": "integer", "minimum": 1 },
+              "to_level_max": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      }
+    },
+    "compliance": {
+      "type": "object",
+      "required": ["retention_nominative_days"],
+      "properties": {
+        "retention_nominative_days": { "type": "integer", "minimum": 1 },
+        "temporary_question_default_ttl_days": { "type": "integer", "minimum": 1 },
+        "anonymization_enabled": { "type": "boolean" }
+      }
+    },
+    "scoring_weights": {
+      "type": "object",
+      "required": ["project_relevance", "skill_match", "job_title_match", "rerouting_history", "freshness"],
+      "properties": {
+        "project_relevance": { "type": "number", "minimum": 0, "maximum": 1 },
+        "skill_match": { "type": "number", "minimum": 0, "maximum": 1 },
+        "job_title_match": { "type": "number", "minimum": 0, "maximum": 1 },
+        "rerouting_history": { "type": "number", "minimum": 0, "maximum": 1 },
+        "freshness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "shield_multiplier": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    }
+  }
+}

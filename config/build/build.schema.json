@@ -1,0 +1,61 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Build Configuration Schema",
+  "description": "Schéma de validation pour le fichier de configuration BUILD",
+  "type": "object",
+  "required": ["version", "embeddings", "connectors", "optimization"],
+  "properties": {
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "embeddings": {
+      "type": "object",
+      "required": ["model_name", "dimensions", "device"],
+      "properties": {
+        "model_name": { "type": "string", "minLength": 1 },
+        "model_revision": { "type": "string" },
+        "dimensions": { "type": "integer", "minimum": 1, "maximum": 4096 },
+        "max_seq_length": { "type": "integer", "minimum": 1 },
+        "device": { "type": "string", "enum": ["cpu", "cuda"] },
+        "batch_size": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "connectors": {
+      "type": "object",
+      "properties": {
+        "ldap_enabled": { "type": "boolean" },
+        "kerberos_enabled": { "type": "boolean" },
+        "jira_enabled": { "type": "boolean" },
+        "gitlab_enabled": { "type": "boolean" },
+        "sharepoint_enabled": { "type": "boolean" },
+        "teams_enabled": { "type": "boolean" },
+        "slack_enabled": { "type": "boolean" },
+        "mattermost_enabled": { "type": "boolean" },
+        "tchap_enabled": { "type": "boolean" }
+      }
+    },
+    "branding": {
+      "type": "object",
+      "properties": {
+        "app_name": { "type": "string" },
+        "primary_color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "logo_path": { "type": "string" }
+      }
+    },
+    "optimization": {
+      "type": "object",
+      "required": ["cpu_only", "preload_model_at_build"],
+      "properties": {
+        "cpu_only": { "type": "boolean" },
+        "quantize_model": { "type": "boolean" },
+        "preload_model_at_build": { "type": "boolean" }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "build_date": { "type": "string" },
+        "git_commit": { "type": "string" },
+        "image_registry": { "type": "string" }
+      }
+    }
+  }
+}

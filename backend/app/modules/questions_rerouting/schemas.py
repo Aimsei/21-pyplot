@@ -1,66 +1,33 @@
-"""
-Schémas Pydantic pour questions_rerouting.
-"""
+"""Schémas Pydantic du domaine questions_rerouting."""
 
 from __future__ import annotations
 
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, Field
-
-from app.db.models import QuestionStatus, ResolutionStatus
+from pydantic import BaseModel, ConfigDict, Field
 
 
-class QuestionCreate(BaseModel):
-    content: str = Field(..., min_length=1)
+class QuestionCreateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question_text: str = Field(min_length=5, max_length=5000)
     is_temporary: bool = True
-    ttl_days: int | None = None
 
 
-class QuestionDTO(BaseModel):
+class QuestionOut(BaseModel):
     id: uuid.UUID
-    author_id: uuid.UUID
-    content: str
-    status: QuestionStatus
+    question_text: str
+    status: str
+    usefulness_score: int
+    is_temporary: bool
     expires_at: datetime | None = None
-    utility_score: int
+    is_expired: bool
     created_at: datetime
 
 
-class ReroutingHopDTO(BaseModel):
-    id: uuid.UUID
-    from_user_id: uuid.UUID
-    to_user_id: uuid.UUID
-    hop_order: int
+class FeedbackIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
 
-
-class RerouteRequest(BaseModel):
-    """Signalement 'Ce n'est pas le bon référent → Rediriger vers'."""
-
-    question_id: uuid.UUID
-    from_user_id: uuid.UUID
-    to_user_id: uuid.UUID
-
-
-class ResolutionCreate(BaseModel):
-    status: ResolutionStatus
-    free_text: str = ""
-    links: list[str] = Field(default_factory=list)
-    attachments: list[str] = Field(default_factory=list)
-
-
-class ResolutionDTO(BaseModel):
-    id: uuid.UUID
-    question_id: uuid.UUID
-    status: ResolutionStatus
-    free_text: str
-    links: list[str]
-    created_at: datetime
-
-
-class UsefulnessFeedback(BaseModel):
-    """Retour binaire 'Utile' sur une question passée."""
-
-    question_id: uuid.UUID
-    useful: bool
+    hop_id: uuid.UUID
+    feedback: str = Field(pattern="^(positive|negative)$")

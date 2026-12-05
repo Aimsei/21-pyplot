@@ -1,57 +1,104 @@
-"""
-Schémas Pydantic pour search_matching.
-"""
+"""Schémas Pydantic du domaine search_matching (recherche hybride, recommandations)."""
 
 from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
-
-class SearchRequest(BaseModel):
-    """Requête de recherche d'expert en langage naturel."""
-
-    query: str = Field(..., min_length=3)
-    department_filter: uuid.UUID | None = None
-    job_title_filter: str | None = None
-    limit: int = Field(default=10, ge=1, le=50)
+from app.core.config_runtime import UrgencyLevel
 
 
-class SimilarQuestionResult(BaseModel):
-    question_id: uuid.UUID
-    content: str
-    similarity_score: float
-    utility_score: int
-    created_at: datetime
-    is_expired: bool
-    referent_id: uuid.UUID | None = None
-    has_resolution: bool = False
+class AskSearchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = Field(min_length=3, max_length=2000)
+    urgency_level: UrgencyLevel = "normal"
+    urgency_reason: str | None = None
+    department_id: uuid.UUID | None = None
+    job_description_id: uuid.UUID | None = None
+    include_expired_questions: bool = False
 
 
-class ExpertMatchProof(BaseModel):
-    """Preuve factuelle justifiant la recommandation (boîte blanche)."""
-
-    type: str  # "project", "skill", "job_title", "rerouting", "freshness"
+class MatchEvidence(BaseModel):
+    source: Literal["initiative", "skill", "job_description", "rerouting"]
     label: str
     detail: str
-    weight: float
+    score: float
+    vector_score: float | None = None
+    lexical_score: float | None = None
+    entity_id: uuid.UUID | None = None
+    status: str | None = None
+    visibility: str | None = None
 
 
-class ExpertRecommendation(BaseModel):
+class ScoreBreakdown(BaseModel):
+    final_score: float
+    hybrid_score: float
+    initiatives_score: float
+    skills_score: float
+    job_description_score: float
+    weighted_initiatives: float
+    weighted_skills: float
+    weighted_job_description: float
+    rerouting_bonus: float
+    freshness_factor: float
+    smoothing_factor: float
+    hierarchy_factor: float
+    formula_summary: str
+
+
+class ShieldInfo(BaseModel):
+    combined_multiplier: float
+    load_7d: int
+    weekly_quota_max: int
+    is_high_load: bool
+    is_focus: bool
+    is_urgency_only: bool
+    labels: list[str] = Field(default_factory=list)
+
+
+class ExpertRecommendationOut(BaseModel):
     user_id: uuid.UUID
-    display_name: str
-    job_title: str = ""
-    department: str = ""
-    total_score: float
-    proofs: list[ExpertMatchProof] = Field(default_factory=list)
-    shield_badges: list[str] = Field(default_factory=list)
-    smoothing_multiplier: float = 1.0
-    contact_template: str = ""
+    full_name: str
+    email: str
+    role: str
+    hierarchy_level: int
+    department_id: uuid.UUID | None = None
+    department_name: str | None = None
+    job_title: str | None = None
+    score: float
+    breakdown: ScoreBreakdown
+    shield: ShieldInfo
+    urgency_allowed: bool
+    evidence: list[MatchEvidence] = Field(default_factory=list)
+    contact_href: str | None = None
 
 
-class SearchResponse(BaseModel):
-    similar_questions: list[SimilarQuestionResult] = Field(default_factory=list)
-    expert_recommendations: list[ExpertRecommendation] = Field(default_factory=list)
-    query_embedding_dim: int = 384
+class SimilarQuestionOut(BaseModel):
+    id: uuid.UUID
+    question_text: str
+    status: str
+    similarity_score: float
+    vector_score: float
+    lexical_score: float
+    ranking_score: float
+    usefulness_score: int
+    is_temporary: bool
+    expires_at: datetime | None = None
+    is_expired: bool
+    validity_label: str
+    reroute_count: int = 0
+    final_referent_name: str | None = None
+    created_at: datetime
+
+
+class AskSearchOut(BaseModel):
+    query: str
+    urgency_level: str
+    similar_questions: list[SimilarQuestionOut] = Field(default_factory=list)
+    experts: list[ExpertRecommendationOut] = Field(default_factory=list)
+    embedding_model: str
+    total_candidates_evaluated: int

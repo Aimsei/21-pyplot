@@ -1,37 +1,35 @@
-"""
-Schémas Pydantic pour skills_profile.
-"""
+"""Schémas Pydantic du domaine skills_profile."""
 
 from __future__ import annotations
 
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, Field
-
-from app.db.models import SkillValidationStatus
+from pydantic import BaseModel, ConfigDict, Field
 
 
-class SkillDTO(BaseModel):
+class SkillOut(BaseModel):
     id: uuid.UUID
     name: str
-    category: str = "general"
+    category: str
     synonyms: list[str] = Field(default_factory=list)
 
 
-class SkillCreate(BaseModel):
-    name: str = Field(..., min_length=1, max_length=255)
-    category: str = "general"
-    synonyms: list[str] = Field(default_factory=list)
+class UserSkillOut(BaseModel):
+    skill: SkillOut
+    proficiency_level: int
+    validation_status: str
+    last_practiced_at: datetime | None = None
 
 
-class UserSkillDTO(BaseModel):
-    id: uuid.UUID
-    skill_id: uuid.UUID
-    skill_name: str
-    validation_status: SkillValidationStatus
-    validated_at: datetime | None = None
+class SkillClaimIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    skill_name: str = Field(min_length=2, max_length=255)
+    proficiency_level: int = Field(default=3, ge=1, le=5)
 
 
-class ValidateSkillRequest(BaseModel):
-    action: str = Field(..., pattern="^(validate|mask)$")
+class SkillActionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: str = Field(pattern="^(validate|mask)$")

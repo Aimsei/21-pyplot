@@ -1,0 +1,36 @@
+# Configuration BUILD — profil développement local (modèle ONNX multilingue léger)
+# Utilisée UNIQUEMENT lors du `docker build`.
+
+app:
+  name: "expert-finder"
+  version: "1.0.0"
+  environment_profile: "dev"
+
+embedding:
+  provider: "fastembed"
+  model_name: "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+  dimension: 384
+  device: "cpu"
+  max_seq_length: 512
+  normalize_embeddings: true
+  cache_dir: "/models"
+  offline_at_runtime: true
+
+connectors_build:
+  enable_ldap_driver: false
+  enable_kerberos: false
+  enable_sharepoint_sdk: false
+
+ports:
+  backend_internal: 8000
+  embeddings_internal: 8001
+  frontend_http: 8080
+  db_internal: 5432
+
+branding:
+  default_app_title: "Expert Finder"
+
+hnsw:
+  m: 16
+  ef_construction: 64
+  ef_search: 100

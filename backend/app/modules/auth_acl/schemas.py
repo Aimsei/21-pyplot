@@ -1,51 +1,50 @@
-"""
-Schémas Pydantic pour le module auth_acl.
-"""
+"""Schémas Pydantic du domaine auth_acl (utilisateur authentifié, contexte ACL)."""
 
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+AccessLevel = Literal["none", "summary", "full"]
 
 
-class TokenPayload(BaseModel):
-    """Payload extrait du jeton SSO validé."""
+class AuthenticatedUser(BaseModel):
+    """Utilisateur résolu après authentification (dev_local ou OIDC)."""
 
-    sub: str = Field(..., description="Subject SSO unique de l'utilisateur")
+    model_config = ConfigDict(frozen=True)
+
+    id: uuid.UUID
     email: str
-    name: str
-    groups: list[str] = Field(default_factory=list)
-    hierarchical_level: int = Field(default=1, ge=1, le=5)
-
-
-class AclContext(BaseModel):
-    """Contexte ACL de l'utilisateur courant — résolu une fois par requête."""
-
-    user_id: uuid.UUID
-    email: str
-    display_name: str
+    full_name: str
+    role: str
+    hierarchy_level: int
     department_id: uuid.UUID | None = None
-    hierarchical_level: int = 1
-    groups: list[str] = Field(default_factory=list)
-    allowed_confidentiality: list[str] = Field(default_factory=list)
+    department_name: str | None = None
+    job_title: str | None = None
+    group_ids: list[uuid.UUID] = Field(default_factory=list)
+    group_codes: list[str] = Field(default_factory=list)
+    is_manager_or_admin: bool = False
+    is_admin: bool = False
 
 
-class AclFilter(BaseModel):
-    """Filtre de pre-filtering à appliquer avant toute requête de recherche."""
+class DevUserOption(BaseModel):
+    """Option d'utilisateur de démo (mode dev_local uniquement)."""
 
-    allowed_project_ids: list[uuid.UUID] | None = None  # None = tous les public/summary
-    max_confidentiality: str = "public"
-    can_see_restricted: bool = False
-    urgency_allowed_targets: list[int] = Field(default_factory=list)
-
-
-class UrgencyCheckRequest(BaseModel):
-    from_user_level: int = Field(..., ge=1, le=5)
-    to_user_level: int = Field(..., ge=1, le=5)
+    id: uuid.UUID
+    email: str
+    full_name: str
+    role: str
+    hierarchy_level: int
+    department_name: str | None = None
+    job_title: str | None = None
+    availability_status: str = "available"
+    group_codes: list[str] = Field(default_factory=list)
+    demo_hint: str = ""
 
 
 class UrgencyCheckResult(BaseModel):
     allowed: bool
-    reason: str = ""
+    level: str
+    reason: str | None = None

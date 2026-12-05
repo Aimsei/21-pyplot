@@ -322,7 +322,15 @@ async def ask_search(
         w_init = sw.initiatives * init_score
         w_skill = sw.skills * skill_score
         w_job = sw.job_description * job_score
-        hybrid_total = round(w_init + w_skill + w_job, 4)
+        raw_weighted = w_init + w_skill + w_job
+        # Si aucun projet visible n'est rattaché au profil (nouvel arrivant, rôle transverse
+        # ou projets exclusivement classifiés), on renormalise partiellement sur les sources
+        # disponibles sans jamais consulter les projets restreints (zéro fuite d'existence).
+        if not u_inits and (u_skills or u_job is not None):
+            active_denom = max(0.58, sw.skills + sw.job_description + 0.08)
+            hybrid_total = round(min(1.0, raw_weighted / active_denom), 4)
+        else:
+            hybrid_total = round(raw_weighted, 4)
 
         reroute_bonus, reroute_reasons = reroute_adjustments.get(u.id, (0.0, []))
         base_plus_reroute = max(0.0, hybrid_total + reroute_bonus)

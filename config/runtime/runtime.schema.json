@@ -1,0 +1,799 @@
+{
+  "$defs": {
+    "AuthSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "default": "oidc",
+          "enum": [
+            "dev_local",
+            "oidc"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "dev_default_user_email": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dev Default User Email"
+        },
+        "oidc": {
+          "$ref": "#/$defs/OidcSettings"
+        }
+      },
+      "title": "AuthSettings",
+      "type": "object"
+    },
+    "ComplianceSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "solicitation_nominative_ttl_days": {
+          "default": 30,
+          "maximum": 365,
+          "minimum": 1,
+          "title": "Solicitation Nominative Ttl Days",
+          "type": "integer"
+        },
+        "purge_cron_hour_utc": {
+          "default": 2,
+          "maximum": 23,
+          "minimum": 0,
+          "title": "Purge Cron Hour Utc",
+          "type": "integer"
+        },
+        "enable_background_scheduler": {
+          "default": true,
+          "title": "Enable Background Scheduler",
+          "type": "boolean"
+        },
+        "expose_individual_rankings": {
+          "const": false,
+          "default": false,
+          "title": "Expose Individual Rankings",
+          "type": "boolean"
+        }
+      },
+      "title": "ComplianceSettings",
+      "type": "object"
+    },
+    "ConnectorsSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "messaging": {
+          "$ref": "#/$defs/MessagingConnectorSettings"
+        },
+        "inbound": {
+          "$ref": "#/$defs/InboundConnectorsSettings"
+        }
+      },
+      "required": [
+        "messaging"
+      ],
+      "title": "ConnectorsSettings",
+      "type": "object"
+    },
+    "CriticalFriendSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "max_suggestions": {
+          "default": 3,
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Max Suggestions",
+          "type": "integer"
+        },
+        "require_different_department": {
+          "default": true,
+          "title": "Require Different Department",
+          "type": "boolean"
+        }
+      },
+      "title": "CriticalFriendSettings",
+      "type": "object"
+    },
+    "FocusModeSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "default_duration_days": {
+          "default": 5,
+          "maximum": 30,
+          "minimum": 1,
+          "title": "Default Duration Days",
+          "type": "integer"
+        },
+        "max_duration_days_by_role": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "propertyNames": {
+            "enum": [
+              "intern",
+              "employee",
+              "expert",
+              "manager",
+              "director",
+              "admin"
+            ]
+          },
+          "title": "Max Duration Days By Role",
+          "type": "object"
+        }
+      },
+      "required": [
+        "max_duration_days_by_role"
+      ],
+      "title": "FocusModeSettings",
+      "type": "object"
+    },
+    "FreshnessSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "default": 0.5,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Base",
+          "type": "number"
+        },
+        "decay_weight": {
+          "default": 0.5,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Decay Weight",
+          "type": "number"
+        },
+        "lambda_per_year": {
+          "default": 0.35,
+          "maximum": 5.0,
+          "minimum": 0.0,
+          "title": "Lambda Per Year",
+          "type": "number"
+        }
+      },
+      "title": "FreshnessSettings",
+      "type": "object"
+    },
+    "HierarchyProtectionSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "generic_query_score_ceiling": {
+          "default": 0.75,
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Generic Query Score Ceiling",
+          "type": "number"
+        },
+        "penalty_per_level_above": {
+          "default": 0.04,
+          "maximum": 0.25,
+          "minimum": 0.0,
+          "title": "Penalty Per Level Above",
+          "type": "number"
+        }
+      },
+      "title": "HierarchyProtectionSettings",
+      "type": "object"
+    },
+    "HybridWeights": {
+      "additionalProperties": false,
+      "properties": {
+        "vector": {
+          "default": 0.65,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Vector",
+          "type": "number"
+        },
+        "lexical": {
+          "default": 0.35,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Lexical",
+          "type": "number"
+        }
+      },
+      "title": "HybridWeights",
+      "type": "object"
+    },
+    "InboundConnectorEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "schedule_cron": {
+          "default": "0 3 * * *",
+          "title": "Schedule Cron",
+          "type": "string"
+        }
+      },
+      "title": "InboundConnectorEntry",
+      "type": "object"
+    },
+    "InboundConnectorsSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "ldap_ad": {
+          "$ref": "#/$defs/InboundConnectorEntry"
+        },
+        "sirh": {
+          "$ref": "#/$defs/InboundConnectorEntry"
+        },
+        "jira": {
+          "$ref": "#/$defs/InboundConnectorEntry"
+        },
+        "gitlab": {
+          "$ref": "#/$defs/InboundConnectorEntry"
+        },
+        "sharepoint": {
+          "$ref": "#/$defs/InboundConnectorEntry"
+        }
+      },
+      "title": "InboundConnectorsSettings",
+      "type": "object"
+    },
+    "InitiativesSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "manager_validation_required": {
+          "default": true,
+          "title": "Manager Validation Required",
+          "type": "boolean"
+        },
+        "require_archive_reason": {
+          "default": true,
+          "title": "Require Archive Reason",
+          "type": "boolean"
+        },
+        "duplicate_threshold": {
+          "default": 0.85,
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Duplicate Threshold",
+          "type": "number"
+        },
+        "synergy_threshold": {
+          "default": 0.7,
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Synergy Threshold",
+          "type": "number"
+        },
+        "include_archived_in_similarity": {
+          "default": true,
+          "title": "Include Archived In Similarity",
+          "type": "boolean"
+        },
+        "status_labels": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "propertyNames": {
+            "enum": [
+              "idea",
+              "pending_validation",
+              "scoping",
+              "in_progress",
+              "deployed",
+              "archived"
+            ]
+          },
+          "title": "Status Labels",
+          "type": "object"
+        },
+        "critical_friend": {
+          "$ref": "#/$defs/CriticalFriendSettings"
+        }
+      },
+      "required": [
+        "status_labels"
+      ],
+      "title": "InitiativesSettings",
+      "type": "object"
+    },
+    "MessagingConnectorSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled_channels": {
+          "items": {
+            "enum": [
+              "copy",
+              "mailto",
+              "teams",
+              "slack",
+              "mattermost",
+              "tchap"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Enabled Channels",
+          "type": "array"
+        },
+        "default_channel": {
+          "default": "teams",
+          "enum": [
+            "copy",
+            "mailto",
+            "teams",
+            "slack",
+            "mattermost",
+            "tchap"
+          ],
+          "title": "Default Channel",
+          "type": "string"
+        },
+        "mattermost_base_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mattermost Base Url"
+        },
+        "tchap_base_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tchap Base Url"
+        }
+      },
+      "required": [
+        "enabled_channels"
+      ],
+      "title": "MessagingConnectorSettings",
+      "type": "object"
+    },
+    "OidcSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "issuer_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Issuer Url"
+        },
+        "client_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Client Id"
+        },
+        "audience": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Audience"
+        },
+        "groups_claim": {
+          "default": "groups",
+          "title": "Groups Claim",
+          "type": "string"
+        },
+        "role_claim": {
+          "default": "role",
+          "title": "Role Claim",
+          "type": "string"
+        },
+        "auto_provision_users": {
+          "default": false,
+          "title": "Auto Provision Users",
+          "type": "boolean"
+        }
+      },
+      "title": "OidcSettings",
+      "type": "object"
+    },
+    "OrganizationSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "default_locale": {
+          "default": "fr",
+          "enum": [
+            "fr",
+            "en"
+          ],
+          "title": "Default Locale",
+          "type": "string"
+        },
+        "allowed_visibility_levels": {
+          "items": {
+            "enum": [
+              "public",
+              "summary_only",
+              "restricted"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Allowed Visibility Levels",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "OrganizationSettings",
+      "type": "object"
+    },
+    "QuestionsSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "default_temporary_ttl_days": {
+          "default": 30,
+          "maximum": 365,
+          "minimum": 1,
+          "title": "Default Temporary Ttl Days",
+          "type": "integer"
+        },
+        "similarity_threshold": {
+          "default": 0.35,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Similarity Threshold",
+          "type": "number"
+        },
+        "max_similar_questions": {
+          "default": 5,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Max Similar Questions",
+          "type": "integer"
+        },
+        "rerouting_similarity_threshold": {
+          "default": 0.45,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Rerouting Similarity Threshold",
+          "type": "number"
+        },
+        "rerouting_positive_bonus": {
+          "default": 0.15,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Rerouting Positive Bonus",
+          "type": "number"
+        },
+        "rerouting_negative_penalty": {
+          "default": -0.12,
+          "maximum": 0.0,
+          "minimum": -1.0,
+          "title": "Rerouting Negative Penalty",
+          "type": "number"
+        },
+        "rerouting_bonus_cap": {
+          "default": 0.25,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Rerouting Bonus Cap",
+          "type": "number"
+        },
+        "rerouting_penalty_floor": {
+          "default": -0.2,
+          "maximum": 0.0,
+          "minimum": -1.0,
+          "title": "Rerouting Penalty Floor",
+          "type": "number"
+        },
+        "usefulness_boost_weight": {
+          "default": 0.05,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Usefulness Boost Weight",
+          "type": "number"
+        }
+      },
+      "title": "QuestionsSettings",
+      "type": "object"
+    },
+    "ScoringSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "hybrid_weights": {
+          "$ref": "#/$defs/HybridWeights"
+        },
+        "source_weights": {
+          "$ref": "#/$defs/SourceWeights"
+        },
+        "freshness": {
+          "$ref": "#/$defs/FreshnessSettings"
+        },
+        "hierarchy_protection": {
+          "$ref": "#/$defs/HierarchyProtectionSettings"
+        },
+        "max_expert_results": {
+          "default": 10,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Max Expert Results",
+          "type": "integer"
+        }
+      },
+      "title": "ScoringSettings",
+      "type": "object"
+    },
+    "ShieldFairnessSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "default_weekly_quota": {
+          "default": 5,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Default Weekly Quota",
+          "type": "integer"
+        },
+        "high_load_badge_ratio": {
+          "default": 0.8,
+          "exclusiveMinimum": 0.0,
+          "maximum": 2.0,
+          "title": "High Load Badge Ratio",
+          "type": "number"
+        },
+        "smoothing_curve": {
+          "$ref": "#/$defs/SmoothingCurveSettings"
+        },
+        "focus_mode": {
+          "$ref": "#/$defs/FocusModeSettings"
+        }
+      },
+      "required": [
+        "focus_mode"
+      ],
+      "title": "ShieldFairnessSettings",
+      "type": "object"
+    },
+    "SmoothingCurveSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "default": "inverse_power",
+          "enum": [
+            "inverse_power",
+            "exponential"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "min_multiplier": {
+          "default": 0.25,
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Min Multiplier",
+          "type": "number"
+        },
+        "overload_steepness": {
+          "default": 0.6,
+          "maximum": 5.0,
+          "minimum": 0.0,
+          "title": "Overload Steepness",
+          "type": "number"
+        },
+        "urgent_only_multiplier": {
+          "default": 0.4,
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Urgent Only Multiplier",
+          "type": "number"
+        },
+        "focus_multiplier": {
+          "default": 0.15,
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Focus Multiplier",
+          "type": "number"
+        },
+        "focus_urgent_multiplier": {
+          "default": 0.35,
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Focus Urgent Multiplier",
+          "type": "number"
+        }
+      },
+      "title": "SmoothingCurveSettings",
+      "type": "object"
+    },
+    "SourceWeights": {
+      "additionalProperties": false,
+      "properties": {
+        "initiatives": {
+          "default": 0.5,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Initiatives",
+          "type": "number"
+        },
+        "skills": {
+          "default": 0.35,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Skills",
+          "type": "number"
+        },
+        "job_description": {
+          "default": 0.15,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Job Description",
+          "type": "number"
+        }
+      },
+      "title": "SourceWeights",
+      "type": "object"
+    },
+    "UrgencyRoleRule": {
+      "additionalProperties": false,
+      "properties": {
+        "allowed_levels": {
+          "items": {
+            "enum": [
+              "normal",
+              "high",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Allowed Levels",
+          "type": "array"
+        },
+        "max_target_hierarchy_delta": {
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Max Target Hierarchy Delta",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "allowed_levels",
+        "max_target_hierarchy_delta"
+      ],
+      "title": "UrgencyRoleRule",
+      "type": "object"
+    },
+    "UrgencySettings": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "levels": {
+          "items": {
+            "enum": [
+              "normal",
+              "high",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Levels",
+          "type": "array"
+        },
+        "require_reason_for_critical": {
+          "default": true,
+          "title": "Require Reason For Critical",
+          "type": "boolean"
+        },
+        "role_rules": {
+          "additionalProperties": {
+            "$ref": "#/$defs/UrgencyRoleRule"
+          },
+          "propertyNames": {
+            "enum": [
+              "intern",
+              "employee",
+              "expert",
+              "manager",
+              "director",
+              "admin"
+            ]
+          },
+          "title": "Role Rules",
+          "type": "object"
+        }
+      },
+      "required": [
+        "role_rules"
+      ],
+      "title": "UrgencySettings",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Configuration organisationnelle complète montée en lecture seule au démarrage.",
+  "properties": {
+    "organization": {
+      "$ref": "#/$defs/OrganizationSettings"
+    },
+    "auth": {
+      "$ref": "#/$defs/AuthSettings"
+    },
+    "shield_fairness": {
+      "$ref": "#/$defs/ShieldFairnessSettings"
+    },
+    "urgency": {
+      "$ref": "#/$defs/UrgencySettings"
+    },
+    "initiatives": {
+      "$ref": "#/$defs/InitiativesSettings"
+    },
+    "questions": {
+      "$ref": "#/$defs/QuestionsSettings"
+    },
+    "scoring": {
+      "$ref": "#/$defs/ScoringSettings"
+    },
+    "compliance": {
+      "$ref": "#/$defs/ComplianceSettings"
+    },
+    "connectors": {
+      "$ref": "#/$defs/ConnectorsSettings"
+    }
+  },
+  "required": [
+    "organization",
+    "auth",
+    "shield_fairness",
+    "urgency",
+    "initiatives",
+    "connectors"
+  ],
+  "title": "RuntimeConfig",
+  "type": "object"
+}

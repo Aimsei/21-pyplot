@@ -1,0 +1,94 @@
+# Topologie de base : 4 conteneurs communiquant sur un réseau interne isolé.
+name: relations-platform
+
+services:
+  db:
+    image: relations-platform-db:${APP_VERSION:-0.1.0}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/db.Dockerfile
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-relations}
+      POSTGRES_USER: ${POSTGRES_USER:-relations_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_dev_only}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-relations_app} -d ${POSTGRES_DB:-relations}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  embeddings:
+    image: relations-platform-embeddings:${APP_VERSION:-0.1.0}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/embeddings.Dockerfile
+      args:
+        BUILD_CONFIG_FILE: ${BUILD_CONFIG_FILE:-config/build/build.yaml}
+    environment:
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    networks:
+      - internal
+    restart: unless-stopped
+
+  backend:
+    image: relations-platform-backend:${APP_VERSION:-0.1.0}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/backend.Dockerfile
+      args:
+        BUILD_CONFIG_FILE: ${BUILD_CONFIG_FILE:-config/build/build.yaml}
+    depends_on:
+      db:
+        condition: service_healthy
+      embeddings:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-relations_app}:${POSTGRES_PASSWORD:-change_me_dev_only}@db:5432/${POSTGRES_DB:-relations}
+      EMBEDDINGS_SERVICE_URL: http://embeddings:8001
+      BUILD_CONFIG_PATH: /app/config/build.yaml
+      RUNTIME_CONFIG_PATH: /app/config/runtime.yaml
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_JWKS_JSON: ${OIDC_JWKS_JSON:-}
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    volumes:
+      - type: bind
+        source: ${RUNTIME_CONFIG_FILE:-../../config/runtime/runtime.dev.yaml}
+        target: /app/config/runtime.yaml
+        read_only: true
+    networks:
+      - internal
+    restart: unless-stopped
+
+  frontend:
+    image: relations-platform-frontend:${APP_VERSION:-0.1.0}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/frontend.Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - internal
+      - edge
+    ports:
+      - "${HTTP_PORT:-8080}:8080"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+
+networks:
+  internal:
+    driver: bridge
+    internal: true
+  edge:
+    driver: bridge

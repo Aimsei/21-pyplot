@@ -1,0 +1,31 @@
+# Configuration BUILD — Profil production On-Premise / Air-Gapped (BAAI/bge-m3 1024d)
+# Utilisée UNIQUEMENT lors du `docker build` (jamais de secret ni de règle métier runtime).
+
+app:
+  name: "relations-platform"
+  version: "0.1.0"
+  environment_profile: "prod"
+
+embedding:
+  provider: "sentence_transformers"
+  model_name: "BAAI/bge-m3"
+  dimension: 1024
+  device: "cpu"
+  max_seq_length: 512
+  normalize_embeddings: true
+  cache_dir: "/models"
+  offline_at_runtime: true
+
+connectors_build:
+  enable_ldap_driver: false
+  enable_kerberos: false
+  enable_sharepoint_sdk: false
+
+ports:
+  backend_internal: 8000
+  embeddings_internal: 8001
+  frontend_http: 8080
+  db_internal: 5432
+
+branding:
+  default_app_title: "Plateforme Relations"

@@ -1,0 +1,26 @@
+# Override développement local : expose les ports utiles sur 127.0.0.1 uniquement.
+# Usage direct : docker compose -f deploy/compose/docker-compose.base.yml -f deploy/compose/docker-compose.dev.yml up --build
+
+services:
+  db:
+    networks:
+      - internal
+      - edge
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+
+  embeddings:
+    networks:
+      - internal
+      - edge
+    ports:
+      - "127.0.0.1:${EMBEDDINGS_PORT:-8001}:8001"
+
+  backend:
+    networks:
+      - internal
+      - edge
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL:-DEBUG}

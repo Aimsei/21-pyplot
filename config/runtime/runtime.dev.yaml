@@ -1,0 +1,144 @@
+# Configuration RUNTIME de démonstration / développement local (sans aucun secret)
+# Montée en lecture seule dans le conteneur backend : /app/config/runtime.yaml:ro
+
+organization:
+  name: "AéroDéfense Industries (Démo)"
+  default_locale: "fr"
+  allowed_visibility_levels:
+    - "public"
+    - "summary_only"
+    - "restricted"
+
+auth:
+  mode: "dev_local"
+  dev_default_user_email: "claire.dubois@demo.local"
+  oidc:
+    issuer_url: null
+    client_id: null
+    audience: null
+    groups_claim: "groups"
+    role_claim: "role"
+    auto_provision_users: false
+
+shield_fairness:
+  default_weekly_quota: 5
+  high_load_badge_ratio: 0.8
+  smoothing_curve:
+    type: "inverse_power"
+    min_multiplier: 0.25
+    overload_steepness: 0.6
+    urgent_only_multiplier: 0.40
+    focus_multiplier: 0.15
+    focus_urgent_multiplier: 0.35
+  focus_mode:
+    default_duration_days: 5
+    max_duration_days_by_role:
+      intern: 3
+      employee: 7
+      expert: 10
+      manager: 14
+      director: 14
+      admin: 14
+
+urgency:
+  enabled: true
+  levels:
+    - "normal"
+    - "high"
+    - "critical"
+  require_reason_for_critical: true
+  role_rules:
+    intern:
+      allowed_levels: ["normal", "high"]
+      max_target_hierarchy_delta: 1
+    employee:
+      allowed_levels: ["normal", "high", "critical"]
+      max_target_hierarchy_delta: 2
+    expert:
+      allowed_levels: ["normal", "high", "critical"]
+      max_target_hierarchy_delta: 3
+    manager:
+      allowed_levels: ["normal", "high", "critical"]
+      max_target_hierarchy_delta: 4
+    director:
+      allowed_levels: ["normal", "high", "critical"]
+      max_target_hierarchy_delta: 6
+    admin:
+      allowed_levels: ["normal", "high", "critical"]
+      max_target_hierarchy_delta: 6
+
+initiatives:
+  manager_validation_required: true
+  require_archive_reason: true
+  duplicate_threshold: 0.85
+  synergy_threshold: 0.70
+  include_archived_in_similarity: true
+  status_labels:
+    idea: "Idée"
+    pending_validation: "En attente validation manager"
+    scoping: "En cadrage"
+    in_progress: "En cours"
+    deployed: "Déployé"
+    archived: "Archivé"
+  critical_friend:
+    enabled: true
+    max_suggestions: 3
+    require_different_department: true
+
+questions:
+  default_temporary_ttl_days: 30
+  similarity_threshold: 0.35
+  max_similar_questions: 5
+  rerouting_similarity_threshold: 0.45
+  rerouting_positive_bonus: 0.15
+  rerouting_negative_penalty: -0.12
+  rerouting_bonus_cap: 0.25
+  rerouting_penalty_floor: -0.20
+  usefulness_boost_weight: 0.05
+
+scoring:
+  hybrid_weights:
+    vector: 0.65
+    lexical: 0.35
+  source_weights:
+    initiatives: 0.50
+    skills: 0.35
+    job_description: 0.15
+  freshness:
+    base: 0.50
+    decay_weight: 0.50
+    lambda_per_year: 0.35
+  hierarchy_protection:
+    enabled: true
+    generic_query_score_ceiling: 0.75
+    penalty_per_level_above: 0.04
+  max_expert_results: 10
+
+compliance:
+  solicitation_nominative_ttl_days: 30
+  purge_cron_hour_utc: 2
+  enable_background_scheduler: true
+  expose_individual_rankings: false
+
+connectors:
+  messaging:
+    enabled_channels: ["copy", "mailto", "teams", "slack", "mattermost", "tchap"]
+    default_channel: "teams"
+    mattermost_base_url: null
+    tchap_base_url: null
+  inbound:
+    ldap_ad:
+      enabled: false
+      schedule_cron: "0 3 * * *"
+    sirh:
+      enabled: false
+      schedule_cron: "0 4 * * *"
+    jira:
+      enabled: false
+      schedule_cron: "*/30 * * * *"
+    gitlab:
+      enabled: false
+      schedule_cron: "*/30 * * * *"
+    sharepoint:
+      enabled: false
+      schedule_cron: "0 5 * * *"

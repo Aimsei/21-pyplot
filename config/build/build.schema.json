@@ -1,0 +1,192 @@
+{
+  "$defs": {
+    "BuildAppInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        },
+        "environment_profile": {
+          "default": "dev",
+          "enum": [
+            "dev",
+            "prod",
+            "airgapped"
+          ],
+          "title": "Environment Profile",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "BuildAppInfo",
+      "type": "object"
+    },
+    "BuildBrandingConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "default_app_title": {
+          "default": "Plateforme Relations",
+          "title": "Default App Title",
+          "type": "string"
+        }
+      },
+      "title": "BuildBrandingConfig",
+      "type": "object"
+    },
+    "BuildConnectorsConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "enable_ldap_driver": {
+          "default": false,
+          "title": "Enable Ldap Driver",
+          "type": "boolean"
+        },
+        "enable_kerberos": {
+          "default": false,
+          "title": "Enable Kerberos",
+          "type": "boolean"
+        },
+        "enable_sharepoint_sdk": {
+          "default": false,
+          "title": "Enable Sharepoint Sdk",
+          "type": "boolean"
+        }
+      },
+      "title": "BuildConnectorsConfig",
+      "type": "object"
+    },
+    "BuildEmbeddingConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "enum": [
+            "hash_local",
+            "fastembed",
+            "sentence_transformers"
+          ],
+          "title": "Provider",
+          "type": "string"
+        },
+        "model_name": {
+          "minLength": 1,
+          "title": "Model Name",
+          "type": "string"
+        },
+        "dimension": {
+          "maximum": 4096,
+          "minimum": 64,
+          "title": "Dimension",
+          "type": "integer"
+        },
+        "device": {
+          "default": "cpu",
+          "enum": [
+            "cpu",
+            "cuda"
+          ],
+          "title": "Device",
+          "type": "string"
+        },
+        "max_seq_length": {
+          "default": 512,
+          "maximum": 8192,
+          "minimum": 64,
+          "title": "Max Seq Length",
+          "type": "integer"
+        },
+        "normalize_embeddings": {
+          "default": true,
+          "title": "Normalize Embeddings",
+          "type": "boolean"
+        },
+        "cache_dir": {
+          "default": "/models",
+          "title": "Cache Dir",
+          "type": "string"
+        },
+        "offline_at_runtime": {
+          "default": true,
+          "title": "Offline At Runtime",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "provider",
+        "model_name",
+        "dimension"
+      ],
+      "title": "BuildEmbeddingConfig",
+      "type": "object"
+    },
+    "BuildPortsConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "backend_internal": {
+          "default": 8000,
+          "maximum": 65535,
+          "minimum": 1024,
+          "title": "Backend Internal",
+          "type": "integer"
+        },
+        "embeddings_internal": {
+          "default": 8001,
+          "maximum": 65535,
+          "minimum": 1024,
+          "title": "Embeddings Internal",
+          "type": "integer"
+        },
+        "frontend_http": {
+          "default": 8080,
+          "maximum": 65535,
+          "minimum": 80,
+          "title": "Frontend Http",
+          "type": "integer"
+        },
+        "db_internal": {
+          "default": 5432,
+          "maximum": 65535,
+          "minimum": 1024,
+          "title": "Db Internal",
+          "type": "integer"
+        }
+      },
+      "title": "BuildPortsConfig",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Configuration complète figée au moment du build Docker.",
+  "properties": {
+    "app": {
+      "$ref": "#/$defs/BuildAppInfo"
+    },
+    "embedding": {
+      "$ref": "#/$defs/BuildEmbeddingConfig"
+    },
+    "connectors_build": {
+      "$ref": "#/$defs/BuildConnectorsConfig"
+    },
+    "ports": {
+      "$ref": "#/$defs/BuildPortsConfig"
+    },
+    "branding": {
+      "$ref": "#/$defs/BuildBrandingConfig"
+    }
+  },
+  "required": [
+    "app",
+    "embedding"
+  ],
+  "title": "BuildConfig",
+  "type": "object"
+}

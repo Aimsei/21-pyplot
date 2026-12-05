@@ -69,6 +69,7 @@ services:
       EMBEDDINGS_PORT: 8080
       RUNTIME_CONFIG_PATH: /etc/expert-finder/runtime.yaml
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
     volumes:
       # Config runtime montée en lecture seule (couche 20% sur-mesure)
       - ${RUNTIME_CONFIG_PATH:-./config/runtime/runtime.example.yaml}:/etc/expert-finder/runtime.yaml:ro

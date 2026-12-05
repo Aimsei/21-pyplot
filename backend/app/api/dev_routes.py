@@ -1,5 +1,7 @@
 """
 Routeur API — endpoint de seed pour les données de démo (dev uniquement).
+La fonction `seed_demo_data()` est aussi appelée automatiquement au démarrage
+quand SEED_DEMO_DATA=true (environnement de développement).
 """
 
 from __future__ import annotations
@@ -8,8 +10,10 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.logging import get_logger
 from app.db import get_db_session
 from app.db.models import (
     AvailabilityStatus,
@@ -26,12 +30,19 @@ from app.db.models import (
     SkillValidationStatus,
 )
 
+logger = get_logger(__name__)
+
 router = APIRouter(prefix="/api/v1/dev", tags=["dev"])
 
 
-@router.post("/seed")
-async def seed_demo_data(db: AsyncSession = Depends(get_db_session)) -> dict[str, object]:
-    """Crée des données de démo : départements, utilisateurs, compétences, projets, questions."""
+async def seed_demo_data(db: AsyncSession) -> dict[str, object]:
+    """Crée des données de démo si la base est vide. Idempotent."""
+    # Idempotent : ne seed que si aucun utilisateur n'existe
+    existing = await db.execute(select(User).limit(1))
+    if existing.scalar_one_or_none() is not None:
+        logger.info("seed_skipped", reason="users already exist")
+        return {"seeded": False, "reason": "data already present"}
+
     now = datetime.now(timezone.utc)
 
     # Départements
@@ -63,7 +74,7 @@ async def seed_demo_data(db: AsyncSession = Depends(get_db_session)) -> dict[str
         email="claire.petit@client.example.com", display_name="Claire Petit",
         sso_subject="sso-claire", department_id=dept_rh.id, job_profile_id=jt_rh.id,
         hierarchical_level=2, availability=AvailabilityStatus.FOCUS,
-        focus_until=now.replace(tzinfo=timezone.utc),
+        focus_until=now,
     )
     db.add_all([alice, bob, claire])
     await db.flush()
@@ -108,13 +119,15 @@ async def seed_demo_data(db: AsyncSession = Depends(get_db_session)) -> dict[str
         author_id=claire.id,
         content="Quelle est la procédure de demande de congés RTT ?",
         status=QuestionStatus.TEMPORARY,
-        expires_at=now.replace(tzinfo=timezone.utc),
+        expires_at=now,
         utility_score=3,
     )
     db.add_all([q1, q2])
 
-    await db.flush()
+    await db.commit()
+    logger.info("seed_completed", users=3, projects=2, questions=2)
     return {
+        "seeded": True,
         "departments": 3,
         "users": 3,
         "skills": 3,
@@ -126,3 +139,9 @@ async def seed_demo_data(db: AsyncSession = Depends(get_db_session)) -> dict[str
             "claire": str(claire.id),
         },
     }
+
+
+@router.post("/seed")
+async def seed_endpoint(db: AsyncSession = Depends(get_db_session)) -> dict[str, object]:
+    """Endpoint manuel pour (re)créer les données de démo."""
+    return await seed_demo_data(db)

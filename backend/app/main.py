@@ -8,6 +8,7 @@ Lève les tâches planifiées (compliance_jobs) en arrière-plan.
 from __future__ import annotations
 
 import asyncio
+import os
 from contextlib import asynccontextmanager
 
 import uvicorn
@@ -49,6 +50,16 @@ async def lifespan(app: FastAPI):
 
     await init_db()
     logger.info("database_connected")
+
+    # Seed automatique des données de démo en environnement dev
+    if os.environ.get("SEED_DEMO_DATA", "").lower() in ("true", "1", "yes"):
+        from app.api.dev_routes import seed_demo_data
+        from app.db import get_session_factory
+
+        factory = get_session_factory()
+        async with factory() as session:
+            result = await seed_demo_data(session)
+            logger.info("demo_data_seeded", **{k: v for k, v in result.items() if k != "user_ids"})
 
     # Tâches planifiées
     scheduler.add_job(

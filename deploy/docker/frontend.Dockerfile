@@ -3,9 +3,11 @@ FROM node:22-alpine AS builder
 
 WORKDIR /src
 
-RUN npm install -g pnpm@12.26.0
+# pnpm 9.x : le lockfile (lockfileVersion 9.0) a été généré avec pnpm 9.15.0.
+# pnpm 12 appliquerait sa politique minimumReleaseAge et bloquerait le build.
+RUN npm install -g pnpm@9.15.0
 
-COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
+COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 
 COPY frontend/ ./

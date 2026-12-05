@@ -1,0 +1,34 @@
+/* Variables CSS volontairement neutres et minimalistes — faciles à remplacer par une future DA */
+:root {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-bg: #f8f9fa;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f1f3f5;
+  --color-border: #ced4da;
+  --color-border-strong: #868e96;
+  --color-text: #212529;
+  --color-text-muted: #495057;
+  --color-accent: #1c4e80;
+  --color-accent-text: #ffffff;
+
+  --color-ok-bg: #e6f4ea;
+  --color-ok-text: #135e29;
+  --color-warn-bg: #fff4db;
+  --color-warn-text: #7a4f01;
+  --color-danger-bg: #fde8e8;
+  --color-danger-text: #8b1e1e;
+  --color-info-bg: #e7f1fa;
+  --color-info-text: #184870;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+
+  --radius: 4px;
+  --max-width: 1180px;
+}

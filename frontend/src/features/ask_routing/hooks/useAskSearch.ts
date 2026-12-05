@@ -1,0 +1,192 @@
+import { useCallback, useEffect, useState } from "react";
+import { useRuntimeConfig } from "../../../app/providers/RuntimeConfigProvider";
+import { getErrorMessage } from "../../../shared/services/apiClient";
+import { referenceService } from "../../../shared/services/referenceService";
+import type {
+  AskSearchResponse,
+  Department,
+  JobDescription,
+  MessagingChannel,
+  UrgencyLevel,
+} from "../../../shared/types/api";
+import { askService } from "../services/askService";
+
+export function useAskSearch() {
+  const config = useRuntimeConfig();
+  const [query, setQuery] = useState("");
+  const [departmentId, setDepartmentId] = useState("");
+  const [jobDescriptionId, setJobDescriptionId] = useState("");
+  const [urgencyLevel, setUrgencyLevel] = useState<UrgencyLevel>("normal");
+  const [urgencyReason, setUrgencyReason] = useState("");
+  const [isTemporary, setIsTemporary] = useState(false);
+  const [includeExpired, setIncludeExpired] = useState(true);
+
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [jobDescriptions, setJobDescriptions] = useState<JobDescription[]>([]);
+
+  const [results, setResults] = useState<AskSearchResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [activeContactTargetId, setActiveContactTargetId] = useState<string | null>(null);
+  const [createdQuestionByTarget, setCreatedQuestionByTarget] = useState<Record<string, string>>(
+    {},
+  );
+
+  useEffect(() => {
+    void Promise.all([
+      referenceService.listDepartments(),
+      referenceService.listJobDescriptions(),
+    ])
+      .then(([depts, jds]) => {
+        setDepartments(depts);
+        setJobDescriptions(jds);
+      })
+      .catch(() => {
+        // Filtres optionnels
+      });
+  }, []);
+
+  const runSearch = useCallback(
+    async (overrideQuery?: string) => {
+      const q = (overrideQuery ?? query).trim();
+      if (q.length < 2) {
+        setError("Saisissez au moins 2 caractères pour lancer la recherche.");
+        return;
+      }
+      setLoading(true);
+      setError(null);
+      setNotice(null);
+      setActiveContactTargetId(null);
+      setCreatedQuestionByTarget({});
+      try {
+        const data = await askService.search({
+          query: q,
+          department_id: departmentId || null,
+          job_description_id: jobDescriptionId || null,
+          urgency_level: urgencyLevel,
+          include_expired_questions: includeExpired,
+        });
+        setResults(data);
+      } catch (err) {
+        setError(getErrorMessage(err));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [query, departmentId, jobDescriptionId, urgencyLevel, includeExpired],
+  );
+
+  const voteSimilarQuestion = useCallback(async (questionId: string, isUseful: boolean) => {
+    setError(null);
+    try {
+      const updated = await askService.voteQuestion(questionId, isUseful);
+      setResults((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          similar_questions: prev.similar_questions.map((sq) =>
+            sq.id === questionId
+              ? {
+                  ...sq,
+                  usefulness_score: updated.usefulness_score,
+                  my_vote: updated.my_vote,
+                }
+              : sq,
+          ),
+        };
+      });
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+  }, []);
+
+  const contactExpert = useCallback(
+    async (targetUserId: string, channel?: MessagingChannel) => {
+      if (!results) return;
+      if (createdQuestionByTarget[targetUserId]) {
+        setActiveContactTargetId(targetUserId);
+        return;
+      }
+      setError(null);
+      setNotice(null);
+      try {
+        const chosenChannel = channel ?? config.default_messaging_channel;
+        const created = await askService.createQuestionAndContact({
+          question_text: results.query,
+          target_user_id: targetUserId,
+          urgency_level: urgencyLevel,
+          urgency_reason: urgencyLevel === "critical" ? urgencyReason.trim() || null : null,
+          channel: chosenChannel,
+          is_temporary: isTemporary,
+        });
+        setCreatedQuestionByTarget((prev) => ({ ...prev, [targetUserId]: created.id }));
+        setActiveContactTargetId(targetUserId);
+        setNotice(
+          `Mise en relation enregistrée (${created.final_referent_name ?? "référent"}). Vous pouvez copier/ouvrir le message ci-dessous et suivre la résolution dans « Mes mises en relation ».`,
+        );
+      } catch (err) {
+        setError(getErrorMessage(err));
+      }
+    },
+    [results, createdQuestionByTarget, config.default_messaging_channel, urgencyLevel, urgencyReason, isTemporary],
+  );
+
+  const contactPastReferent = useCallback(
+    async (questionId: string, referentId: string, channel: MessagingChannel) => {
+      if (!results) return;
+      setError(null);
+      try {
+        await askService.createDirectSolicitation({
+          question_id: questionId,
+          target_user_id: referentId,
+          question_text: results.query,
+          urgency_level: "normal",
+          channel,
+        });
+        setNotice("Sollicitation directe vers le référent de la question passée enregistrée.");
+      } catch (err) {
+        setError(getErrorMessage(err));
+      }
+    },
+    [results],
+  );
+
+  const filteredJobs = departmentId
+    ? jobDescriptions.filter((jd) => jd.department_id === departmentId)
+    : jobDescriptions;
+
+  return {
+    config,
+    query,
+    setQuery,
+    departmentId,
+    setDepartmentId: (val: string) => {
+      setDepartmentId(val);
+      setJobDescriptionId("");
+    },
+    jobDescriptionId,
+    setJobDescriptionId,
+    urgencyLevel,
+    setUrgencyLevel,
+    urgencyReason,
+    setUrgencyReason,
+    isTemporary,
+    setIsTemporary,
+    includeExpired,
+    setIncludeExpired,
+    departments,
+    jobDescriptions: filteredJobs,
+    results,
+    loading,
+    error,
+    notice,
+    activeContactTargetId,
+    setActiveContactTargetId,
+    createdQuestionByTarget,
+    runSearch,
+    voteSimilarQuestion,
+    contactExpert,
+    contactPastReferent,
+  };
+}

@@ -1,0 +1,116 @@
+# ============================================================
+# Compose BASE — services communs (db, embeddings, backend, frontend)
+# ============================================================
+services:
+  db:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.db
+    image: expert-finder/db:1.0.0
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-expert_finder}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD requis}
+      POSTGRES_DB: ${DB_NAME:-expert_finder}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-expert_finder}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+
+  embeddings:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.embeddings
+      args:
+        EMBEDDING_MODEL: ${EMBEDDING_MODEL:-sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
+    image: expert-finder/embeddings:1.0.0
+    restart: unless-stopped
+    environment:
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8001/health')\""]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.backend
+    image: expert-finder/backend:1.0.0
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${DB_USER:-expert_finder}:${DB_PASSWORD:?DB_PASSWORD requis}@db:5432/${DB_NAME:-expert_finder}
+      EMBEDDINGS_SERVICE_URL: http://embeddings:8001
+      BUILD_CONFIG_PATH: /app/config/build/build.yaml
+      RUNTIME_CONFIG_PATH: /app/config/runtime.yaml
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+    volumes:
+      - ${RUNTIME_CONFIG_FILE:-../../config/runtime/runtime.dev.yaml}:/app/config/runtime.yaml:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      embeddings:
+        condition: service_healthy
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+
+  frontend:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.frontend
+    image: expert-finder/frontend:1.0.0
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  db_data:
+    name: expert-finder-db-data
+
+networks:
+  internal:
+    name: expert-finder-internal
+    driver: bridge

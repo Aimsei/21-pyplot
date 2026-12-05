@@ -1,32 +1,38 @@
-"""
-Service d'embeddings local — API FastAPI exposant /embed et /embed/batch.
+"""Microservice d'embeddings local (fastembed ONNX CPU) — air-gapped au runtime."""
 
-Modèle open-weights embarqué (téléchargé au build). Aucun appel Internet au runtime.
-"""
+from __future__ import annotations
+
+import os
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-from sentence_transformers import SentenceTransformer
 
-app = FastAPI(title="Embeddings Service")
+app = FastAPI(title="Embeddings Service", version="1.0.0")
 
-_model: SentenceTransformer | None = None
+_MODEL_NAME = os.environ.get(
+    "EMBEDDING_MODEL", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+)
+_model = None
 
 
-def get_model() -> SentenceTransformer:
+def get_model():
     global _model
     if _model is None:
-        _model = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
+        from fastembed import TextEmbedding
+
+        _model = TextEmbedding(model_name=_MODEL_NAME)
     return _model
 
 
 class EmbedRequest(BaseModel):
     text: str
-    is_private: bool = False
+    input_type: str = "query"
 
 
-class BatchEmbedRequest(BaseModel):
-    texts: list[str]
+class EmbedResponse(BaseModel):
+    embedding: list[float]
+    model: str
+    dimension: int
 
 
 @app.get("/health")
@@ -34,21 +40,10 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.post("/embed")
-async def embed(request: EmbedRequest) -> dict[str, list[float]]:
-    try:
-        model = get_model()
-        embedding = model.encode(request.text, convert_to_numpy=True).tolist()
-        return {"embedding": embedding, "dimensions": len(embedding)}
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"Service saturé: {exc}") from exc
-
-
-@app.post("/embed/batch")
-async def embed_batch(request: BatchEmbedRequest) -> dict[str, list[list[float]]]:
-    try:
-        model = get_model()
-        embeddings = model.encode(request.texts, convert_to_numpy=True, batch_size=32).tolist()
-        return {"embeddings": embeddings}
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"Service saturé: {exc}") from exc
+@app.post("/embed", response_model=EmbedResponse)
+async def embed(req: EmbedRequest) -> EmbedResponse:
+    if not req.text.strip():
+        raise HTTPException(status_code=400, detail="Texte vide")
+    vectors = list(get_model().embed([req.text]))
+    vec = [float(v) for v in vectors[0]]
+    return EmbedResponse(embedding=vec, model=_MODEL_NAME, dimension=len(vec))

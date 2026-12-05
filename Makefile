@@ -1,44 +1,61 @@
-# ============================================================
-# Makefile — Commandes de développement et déploiement
-# ============================================================
+.PHONY: dev dev-light down logs lint fmt typecheck test check migrate seed purge-gdpr maintenance validate-config install-backend install-frontend
 
-.PHONY: help up down build logs test clean restart ps health
+COMPOSE_DEV := docker compose -f deploy/compose/docker-compose.base.yml -f deploy/compose/docker-compose.dev.yml
+COMPOSE_PROD := docker compose -f deploy/compose/docker-compose.base.yml -f deploy/compose/docker-compose.prod.yml -f deploy/compose/docker-compose.airgapped.yml
 
-help: ## Affiche cette aide
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
+# ── Développement ────────────────────────────────────────────────────────────
+dev:
+	$(COMPOSE_DEV) up --build
 
-up: ## Lance toute l'architecture (build + démarrage)
-	docker compose up --build -d
+dev-light:
+	BUILD_CONFIG_FILE=config/build/build.light.yaml $(COMPOSE_DEV) up --build
 
-down: ## Arrête et supprime les conteneurs
-	docker compose down
+down:
+	$(COMPOSE_DEV) down
 
-build: ## Build les images sans démarrer
-	docker compose build
+logs:
+	$(COMPOSE_DEV) logs -f
 
-logs: ## Affiche les logs de tous les services
-	docker compose logs -f
+# ── Installation locale (hors Docker) ────────────────────────────────────────
+install-backend:
+	cd backend && uv sync --group dev
 
-logs-backend: ## Logs du backend uniquement
-	docker compose logs -f backend
+install-frontend:
+	cd frontend && pnpm install
 
-ps: ## État des conteneurs
-	docker compose ps
+# ── Qualité ──────────────────────────────────────────────────────────────────
+lint:
+	cd backend && uv run ruff check .
+	cd frontend && pnpm lint
 
-health: ## Vérifie la santé de l'API
-	@curl -s http://localhost:8080/api/v1/health | python3 -m json.tool
+fmt:
+	cd backend && uv run ruff format . && uv run ruff check --fix .
+	cd frontend && pnpm format
 
-test: ## Lance les tests unitaires backend
-	cd backend && source .venv/bin/activate && pytest tests/ -v
+typecheck:
+	cd backend && uv run mypy app
+	cd frontend && pnpm typecheck
 
-test-acl: ## Lance uniquement les tests d'isolation ACL
-	cd backend && source .venv/bin/activate && pytest tests/test_acl_isolation.py -v
+test:
+	cd backend && uv run pytest
+	cd frontend && pnpm test
 
-audit: ## Audite la configuration (schémas + secrets)
-	./scripts/audit_config.sh
+check: lint typecheck test
 
-restart: ## Redémarre tous les services
-	docker compose restart
+# ── Base de données ──────────────────────────────────────────────────────────
+migrate:
+	cd backend && DATABASE_URL="postgresql+asyncpg://$${DB_USER:-expert_finder}:$${DB_PASSWORD:-devpassword}@localhost:5432/$${DB_NAME:-expert_finder}" uv run alembic upgrade head
 
-clean: ## Supprime conteneurs, volumes et images (DESTRUCTIF)
-	docker compose down -v --rmi local
+seed:
+	cd backend && uv run python -m app.cli seed
+
+purge-gdpr:
+	cd backend && uv run python -m app.cli purge-gdpr
+
+maintenance:
+	cd backend && uv run python -m app.cli run-maintenance
+
+validate-config:
+	cd backend && uv run python ../scripts/validate_config.py \
+		--build ../config/build/build.yaml \
+		--runtime ../config/runtime/runtime.dev.yaml

@@ -1,0 +1,8 @@
+title = "gitleaks config — expert-finder"
+
+[allowlist]
+  description = "Faux positifs autorisés (exemples de démo)"
+  paths = [
+    '''config/runtime/runtime\\.dev\\.yaml''',
+    '''\\.env\\.example''',
+  ]

@@ -1,54 +1,62 @@
-import { Routes, Route, Link, useLocation } from 'react-router-dom'
-import AskRouting from '../features/ask_routing/AskRouting'
-import ReroutingFeedback from '../features/rerouting_feedback/ReroutingFeedback'
-import Initiatives from '../features/initiatives/Initiatives'
-import ProfileShield from '../features/profile_shield/ProfileShield'
-import ManagerWorkspace from '../features/manager_workspace/ManagerWorkspace'
-import AdminConfig from '../features/admin_config/AdminConfig'
-import { useConfig } from './ConfigContext'
+import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom'
+import { useAuth } from './providers'
+import { AskPage } from '@/features/ask_routing/pages/AskPage'
+import { InitiativesPage } from '@/features/initiatives/pages/InitiativesPage'
+import { QuestionsPage } from '@/features/questions/pages/QuestionsPage'
+import { SkillsPage } from '@/features/skills/pages/SkillsPage'
+import { AdminPage } from '@/features/admin/pages/AdminPage'
 
 export default function App() {
-  const location = useLocation()
-  const { config } = useConfig()
-
-  const navItems = [
-    { path: '/', label: 'Poser une question', component: AskRouting },
-    { path: '/rerouting', label: 'Rerouting', component: ReroutingFeedback },
-    { path: '/initiatives', label: 'Projets & Idées', component: Initiatives },
-    { path: '/profile', label: 'Mon Profil', component: ProfileShield },
-    { path: '/manager', label: 'Espace Manager', component: ManagerWorkspace },
-    { path: '/admin', label: 'Admin', component: AdminConfig },
-  ]
+  const { user, devUsers, selectDevUser, loading } = useAuth()
 
   return (
-    <div className="app-layout">
-      <nav className="sidebar">
-        <h1 className="app-title">Expert Finder</h1>
-        {config && (
-          <div className="config-badge">
-            Mode idées: {config.governance.idea_publication_mode === 'manager_validation' ? 'Validation manager' : 'Base ouverte'}
-          </div>
+    <BrowserRouter>
+      <header className="layout-header">
+        <strong>Expert Finder</strong>
+        <nav className="layout-nav">
+          <NavLink to="/" end className={({ isActive }) => (isActive ? 'active' : '')}>
+            Rechercher
+          </NavLink>
+          <NavLink to="/initiatives" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Initiatives
+          </NavLink>
+          <NavLink to="/questions" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Questions
+          </NavLink>
+          <NavLink to="/skills" className={({ isActive }) => (isActive ? 'active' : '')}>
+            Compétences
+          </NavLink>
+          {user?.is_admin && (
+            <NavLink to="/admin" className={({ isActive }) => (isActive ? 'active' : '')}>
+              Admin
+            </NavLink>
+          )}
+        </nav>
+        {devUsers.length > 0 && (
+          <select
+            className="input"
+            style={{ width: 'auto' }}
+            value={user?.id ?? ''}
+            onChange={(e) => selectDevUser(e.target.value || null)}
+            disabled={loading}
+          >
+            {devUsers.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.full_name} ({u.role})
+              </option>
+            ))}
+          </select>
         )}
-        <ul className="nav-list">
-          {navItems.map((item) => (
-            <li key={item.path}>
-              <Link
-                to={item.path}
-                className={location.pathname === item.path ? 'nav-link active' : 'nav-link'}
-              >
-                {item.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <main className="main-content">
+      </header>
+      <main className="layout-main">
         <Routes>
-          {navItems.map((item) => (
-            <Route key={item.path} path={item.path} element={<item.component />} />
-          ))}
+          <Route path="/" element={<AskPage />} />
+          <Route path="/initiatives" element={<InitiativesPage />} />
+          <Route path="/questions" element={<QuestionsPage />} />
+          <Route path="/skills" element={<SkillsPage />} />
+          <Route path="/admin" element={<AdminPage />} />
         </Routes>
       </main>
-    </div>
+    </BrowserRouter>
   )
 }

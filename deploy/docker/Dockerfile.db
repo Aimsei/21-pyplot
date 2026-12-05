@@ -1,24 +1,8 @@
-# ============================================================
-# Dockerfile DB — PostgreSQL durci + pgvector + pg_trgm
-# ============================================================
-# Build: docker build -f deploy/docker/Dockerfile.db -t expert-finder/db:latest .
-# Utilise l'image officielle pgvector (pgvector précompilé) + config durcie.
-# ============================================================
+# PostgreSQL 16 + pgvector + pg_trgm + unaccent
+FROM postgres:16-bookworm
 
-FROM pgvector/pgvector:0.8.0-pg16 AS runtime
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-16-pgvector \
+    && rm -rf /var/lib/apt/lists/*
 
-# Configuration durcie (montée aussi via volume possible)
-COPY deploy/docker/postgresql.conf /etc/postgresql/postgresql.conf
-RUN chmod 644 /etc/postgresql/postgresql.conf
-
-ENV POSTGRES_DB=expert_finder
-ENV PGDATA=/var/lib/postgresql/data/pgdata
-
-VOLUME ["/var/lib/postgresql/data"]
-
-EXPOSE 5432
-
-HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=5 \
-    CMD pg_isready -U postgres || exit 1
-
-CMD ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+COPY deploy/docker/init-db.sql /docker-entrypoint-initdb.d/init-db.sql

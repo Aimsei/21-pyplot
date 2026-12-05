@@ -1,19 +1,16 @@
-import React from 'react'
-import ReactDOM from 'react-dom/client'
-import { BrowserRouter } from 'react-router-dom'
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
 import App from './app/App'
-import { ConfigProvider } from './app/ConfigContext'
-import { AuthProvider } from './app/AuthContext'
-import './shared/styles.css'
+import { AppProviders } from './app/providers'
+import '@/shared/styles/base.css'
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <BrowserRouter>
-      <AuthProvider>
-        <ConfigProvider>
-          <App />
-        </ConfigProvider>
-      </AuthProvider>
-    </BrowserRouter>
-  </React.StrictMode>,
+const container = document.getElementById('root')
+if (!container) throw new Error('Root element #root introuvable')
+
+createRoot(container).render(
+  <StrictMode>
+    <AppProviders>
+      <App />
+    </AppProviders>
+  </StrictMode>,
 )

@@ -9,6 +9,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -40,12 +41,12 @@ class Initiative(UUIDMixin, TimestampMixin, Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     # Double colonne d'embedding — JAMAIS dans la même requête (contrainte BDD)
-    public_embedding: Mapped[list[float] | None] = mapped_column(nullable=True)  # Vector(dim)
-    private_embedding: Mapped[list[float] | None] = mapped_column(nullable=True)  # Vector(dim)
+    public_embedding = mapped_column(Vector(384), nullable=True)  # Vector(dim)
+    private_embedding = mapped_column(Vector(384), nullable=True)  # Vector(dim)
     public_tsv: Mapped[str | None] = mapped_column(nullable=True)  # TSVECTOR
     private_tsv: Mapped[str | None] = mapped_column(nullable=True)  # TSVECTOR
 
-    members: Mapped[list["InitiativeMember"]] = relationship(
+    members: Mapped[list[InitiativeMember]] = relationship(
         back_populates="initiative", cascade="all, delete-orphan"
     )
 

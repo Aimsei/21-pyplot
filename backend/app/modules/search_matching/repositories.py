@@ -7,17 +7,12 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 
-from sqlalchemy import Select, and_, func, select, text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.auth_acl.services import (
-    sql_private_initiative_filter,
-    sql_public_initiative_filter,
-)
 from app.modules.identity_org.models import Department, JobProfile, User
-from app.modules.initiatives.models import Initiative, InitiativeMember
-from app.modules.skills_profile.models import Skill, UserSkill
 
 
 @dataclass(frozen=True)
@@ -35,7 +30,7 @@ class InitiativeMatchRow:
     member_role: str
     status: str
     visibility: str
-    updated_at: object
+    updated_at: datetime
     vector_score: float
     lexical_score: float
 
@@ -47,7 +42,7 @@ class SkillMatchRow:
     skill_name: str
     synonyms: list[str]
     proficiency_level: int
-    last_practiced_at: object
+    last_practiced_at: datetime | None
     vector_score: float
     lexical_score: float
 
@@ -57,7 +52,7 @@ class JobMatchRow:
     user_id: uuid.UUID
     job_id: uuid.UUID
     job_title: str
-    updated_at: object
+    updated_at: datetime
     vector_score: float
     lexical_score: float
 
@@ -70,7 +65,7 @@ async def list_candidate_users(
     exclude_user_id: uuid.UUID,
 ) -> list[CandidateRow]:
     """Candidats actifs (hors demandeur), avec eager loading pour éviter le N+1."""
-    stmt: Select = (
+    stmt = (
         select(User, Department.name, JobProfile.title)
         .outerjoin(Department, User.department_id == Department.id)
         .outerjoin(JobProfile, User.job_profile_id == JobProfile.id)
@@ -81,10 +76,8 @@ async def list_candidate_users(
     if job_description_id is not None:
         stmt = stmt.where(User.job_profile_id == job_description_id)
     result = await session.execute(stmt)
-    return [
-        CandidateRow(user=u, department_name=dn, job_title=jt)
-        for u, dn, jt in result.all()
-    ]
+    rows = result.all()
+    return [CandidateRow(user=u, department_name=dn, job_title=jt) for u, dn, jt in rows]
 
 
 async def score_public_initiatives(
@@ -114,9 +107,14 @@ async def score_public_initiatives(
     rows = (await session.execute(stmt)).fetchall()
     return [
         InitiativeMatchRow(
-            user_id=r.user_id, initiative_id=r.initiative_id, title=r.title,
-            member_role=r.member_role, status=r.status, visibility=r.visibility,
-            updated_at=r.updated_at, vector_score=float(r.vector_score),
+            user_id=r.user_id,
+            initiative_id=r.initiative_id,
+            title=r.title,
+            member_role=r.member_role,
+            status=r.status,
+            visibility=r.visibility,
+            updated_at=r.updated_at,
+            vector_score=float(r.vector_score),
             lexical_score=float(r.lexical_score),
         )
         for r in rows
@@ -152,9 +150,14 @@ async def score_private_initiatives(
     rows = (await session.execute(stmt)).fetchall()
     return [
         InitiativeMatchRow(
-            user_id=r.user_id, initiative_id=r.initiative_id, title=r.title,
-            member_role=r.member_role, status=r.status, visibility=r.visibility,
-            updated_at=r.updated_at, vector_score=float(r.vector_score),
+            user_id=r.user_id,
+            initiative_id=r.initiative_id,
+            title=r.title,
+            member_role=r.member_role,
+            status=r.status,
+            visibility=r.visibility,
+            updated_at=r.updated_at,
+            vector_score=float(r.vector_score),
             lexical_score=float(r.lexical_score),
         )
         for r in rows
@@ -187,9 +190,13 @@ async def score_validated_skills(
     rows = (await session.execute(stmt)).fetchall()
     return [
         SkillMatchRow(
-            user_id=r.user_id, skill_id=r.skill_id, skill_name=r.skill_name,
-            synonyms=list(r.synonyms or []), proficiency_level=r.proficiency_level,
-            last_practiced_at=r.last_practiced_at, vector_score=float(r.vector_score),
+            user_id=r.user_id,
+            skill_id=r.skill_id,
+            skill_name=r.skill_name,
+            synonyms=list(r.synonyms or []),
+            proficiency_level=r.proficiency_level,
+            last_practiced_at=r.last_practiced_at,
+            vector_score=float(r.vector_score),
             lexical_score=float(r.lexical_score),
         )
         for r in rows
@@ -220,8 +227,11 @@ async def score_job_descriptions(
     rows = (await session.execute(stmt)).fetchall()
     return [
         JobMatchRow(
-            user_id=r.user_id, job_id=r.job_id, job_title=r.job_title,
-            updated_at=r.updated_at, vector_score=float(r.vector_score),
+            user_id=r.user_id,
+            job_id=r.job_id,
+            job_title=r.job_title,
+            updated_at=r.updated_at,
+            vector_score=float(r.vector_score),
             lexical_score=float(r.lexical_score),
         )
         for r in rows
@@ -234,14 +244,14 @@ async def search_similar_questions(
     query_vector: list[float],
     query_text: str,
     limit: int = 25,
-) -> list[tuple[uuid.UUID, str, float, float, int, bool, object]]:
+) -> list[tuple[uuid.UUID, str, float, float, int, bool, datetime | None, datetime]]:
     """Questions similaires (vectoriel + lexical) — pas de données classifiées ici."""
     vec_str = "[" + ",".join(str(v) for v in query_vector) + "]"
     stmt = text("""
         SELECT q.id, q.question_text,
                1 - (q.embedding <=> CAST(:vec AS vector)) AS vector_score,
                similarity(q.question_text, :q) AS lexical_score,
-               q.usefulness_score, q.is_temporary, q.expires_at
+               q.usefulness_score, q.is_temporary, q.expires_at, q.created_at
         FROM questions q
         WHERE q.embedding IS NOT NULL
         ORDER BY q.embedding <=> CAST(:vec AS vector)
@@ -249,7 +259,15 @@ async def search_similar_questions(
     """).bindparams(vec=vec_str, q=query_text, lim=limit)
     rows = (await session.execute(stmt)).fetchall()
     return [
-        (r.id, r.question_text, float(r.vector_score), float(r.lexical_score),
-         r.usefulness_score, r.is_temporary, r.expires_at)
+        (
+            r.id,
+            r.question_text,
+            float(r.vector_score),
+            float(r.lexical_score),
+            r.usefulness_score,
+            r.is_temporary,
+            r.expires_at,
+            r.created_at,
+        )
         for r in rows
     ]

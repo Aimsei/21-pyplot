@@ -7,7 +7,7 @@ validées au démarrage ; `get_current_user` résout l'utilisateur authentifié.
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from typing import Annotated
+from typing import Annotated, cast
 
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -19,7 +19,7 @@ from app.core.settings import EnvSettings
 
 
 def get_session_factory(request: Request) -> async_sessionmaker[AsyncSession]:
-    return request.app.state.session_factory
+    return cast("async_sessionmaker[AsyncSession]", request.app.state.session_factory)
 
 
 async def get_db(
@@ -30,15 +30,15 @@ async def get_db(
 
 
 def get_env(request: Request) -> EnvSettings:
-    return request.app.state.env_settings
+    return cast(EnvSettings, request.app.state.env_settings)
 
 
 def get_runtime(request: Request) -> RuntimeConfig:
-    return request.app.state.runtime_config
+    return cast(RuntimeConfig, request.app.state.runtime_config)
 
 
 def get_build(request: Request) -> BuildConfig:
-    return request.app.state.build_config
+    return cast(BuildConfig, request.app.state.build_config)
 
 
 # Alias pratiques pour les routes

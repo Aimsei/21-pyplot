@@ -21,7 +21,9 @@ async def list_my_skills(session: AsyncSession, user: AuthenticatedUser) -> list
     rows = await repositories.list_user_skills(session, user.id)
     return [
         UserSkillOut(
-            skill=SkillOut(id=s.id, name=s.name, category=s.category, synonyms=list(s.synonyms or [])),
+            skill=SkillOut(
+                id=s.id, name=s.name, category=s.category, synonyms=list(s.synonyms or [])
+            ),
             proficiency_level=us.proficiency_level,
             validation_status=us.validation_status,
             last_practiced_at=us.last_practiced_at,
@@ -30,7 +32,9 @@ async def list_my_skills(session: AsyncSession, user: AuthenticatedUser) -> list
     ]
 
 
-async def claim_skill(session: AsyncSession, user: AuthenticatedUser, payload: SkillClaimIn) -> UserSkillOut:
+async def claim_skill(
+    session: AsyncSession, user: AuthenticatedUser, payload: SkillClaimIn
+) -> UserSkillOut:
     skill = await repositories.get_or_create_skill(session, payload.skill_name)
     from app.modules.skills_profile.models import UserSkill
 
@@ -38,9 +42,11 @@ async def claim_skill(session: AsyncSession, user: AuthenticatedUser, payload: S
     existing = next((us for us, _ in rows if us.skill_id == skill.id), None)
     if existing is None:
         existing = UserSkill(
-            user_id=user.id, skill_id=skill.id,
+            user_id=user.id,
+            skill_id=skill.id,
             proficiency_level=payload.proficiency_level,
-            validation_status="pending", last_practiced_at=datetime.now(UTC),
+            validation_status="pending",
+            last_practiced_at=datetime.now(UTC),
         )
         session.add(existing)
         await session.flush()

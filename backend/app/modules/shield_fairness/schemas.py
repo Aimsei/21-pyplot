@@ -1,15 +1,14 @@
-"""
-Schémas Pydantic pour shield_fairness.
-"""
+"""Schémas Pydantic du domaine shield_fairness."""
 
 from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.db.models import AvailabilityStatus
+AvailabilityStatus = Literal["available", "urgency_only", "focus"]
 
 
 class AvailabilityUpdate(BaseModel):
@@ -18,17 +17,10 @@ class AvailabilityUpdate(BaseModel):
     weekly_quota: int | None = Field(default=None, ge=0)
 
 
-class ShieldStatusDTO(BaseModel):
+class ShieldStatusOut(BaseModel):
     user_id: uuid.UUID
-    availability: AvailabilityStatus
+    availability: str
     weekly_quota: int
     sollicitations_last_7_days: int
     smoothing_multiplier: float
     badges: list[str] = Field(default_factory=list)
-
-
-class SolicitationRecord(BaseModel):
-    from_user_id: uuid.UUID
-    to_user_id: uuid.UUID
-    is_urgent: bool = False
-    question_id: uuid.UUID | None = None

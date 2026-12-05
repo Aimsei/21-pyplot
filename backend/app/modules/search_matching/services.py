@@ -11,10 +11,11 @@ import math
 import re
 import uuid
 from datetime import UTC, datetime
+from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config_runtime import RuntimeConfig
+from app.core.config_runtime import RuntimeConfig, UserRole
 from app.modules.auth_acl.schemas import AuthenticatedUser
 from app.modules.auth_acl.services import check_urgency_permission
 from app.modules.embeddings_client.services import EmbeddingsPort
@@ -102,11 +103,15 @@ async def ask_search(
 
     # === TEMPS 1 : Questions similaires ===
     raw_q = await repositories.search_similar_questions(
-        session, query_vector=query_vec, query_text=query_clean,
+        session,
+        query_vector=query_vec,
+        query_text=query_clean,
     )
     similar_questions: list[SimilarQuestionOut] = []
-    for qid, qtext, vscore, lscore, usefulness, is_temp, expires_at in raw_q:
-        hyb = compute_hybrid_score(vscore, lscore, vector_weight=hw.vector, lexical_weight=hw.lexical)
+    for qid, qtext, vscore, lscore, usefulness, is_temp, expires_at, created_at in raw_q:
+        hyb = compute_hybrid_score(
+            vscore, lscore, vector_weight=hw.vector, lexical_weight=hw.lexical
+        )
         if hyb < qcfg.similarity_threshold:
             continue
         is_exp = expires_at is not None and expires_at <= now
@@ -115,12 +120,19 @@ async def ask_search(
         ranking = round(hyb * (0.75 if is_exp else 1.0), 4)
         similar_questions.append(
             SimilarQuestionOut(
-                id=qid, question_text=qtext, status="open",
-                similarity_score=round(hyb, 4), vector_score=round(vscore, 4),
-                lexical_score=round(lscore, 4), ranking_score=ranking,
-                usefulness_score=usefulness, is_temporary=is_temp,
-                expires_at=expires_at, is_expired=is_exp,
+                id=qid,
+                question_text=qtext,
+                status="open",
+                similarity_score=round(hyb, 4),
+                vector_score=round(vscore, 4),
+                lexical_score=round(lscore, 4),
+                ranking_score=ranking,
+                usefulness_score=usefulness,
+                is_temporary=is_temp,
+                expires_at=expires_at,
+                is_expired=is_exp,
                 validity_label="Expirée" if is_exp else "Valide",
+                created_at=created_at,
             )
         )
     similar_questions.sort(key=lambda q: q.ranking_score, reverse=True)
@@ -139,8 +151,11 @@ async def ask_search(
         session, query_vector=query_vec, query_text=query_clean, candidate_ids=cand_ids
     )
     priv_rows = await repositories.score_private_initiatives(
-        session, query_vector=query_vec, query_text=query_clean,
-        viewer_group_ids=viewer.group_ids, candidate_ids=cand_ids,
+        session,
+        query_vector=query_vec,
+        query_text=query_clean,
+        viewer_group_ids=viewer.group_ids,
+        candidate_ids=cand_ids,
     )
     skill_rows = await repositories.score_validated_skills(
         session, query_vector=query_vec, query_text=query_clean, candidate_ids=cand_ids
@@ -153,16 +168,21 @@ async def ask_search(
     # Agréger par utilisateur
     inits_by_user: dict[uuid.UUID, list[tuple[repositories.InitiativeMatchRow, float]]] = {}
     for row in (*pub_rows, *priv_rows):
-        hyb = compute_hybrid_score(row.vector_score, row.lexical_score,
-                                   vector_weight=hw.vector, lexical_weight=hw.lexical)
+        hyb = compute_hybrid_score(
+            row.vector_score, row.lexical_score, vector_weight=hw.vector, lexical_weight=hw.lexical
+        )
         if row.status == "archived":
             hyb *= 0.80
         inits_by_user.setdefault(row.user_id, []).append((row, hyb))
 
     skills_by_user: dict[uuid.UUID, list[tuple[repositories.SkillMatchRow, float]]] = {}
     for srow in skill_rows:
-        hyb = compute_hybrid_score(srow.vector_score, srow.lexical_score,
-                                   vector_weight=hw.vector, lexical_weight=hw.lexical)
+        hyb = compute_hybrid_score(
+            srow.vector_score,
+            srow.lexical_score,
+            vector_weight=hw.vector,
+            lexical_weight=hw.lexical,
+        )
         prof_mult = 0.82 + 0.036 * srow.proficiency_level
         skills_by_user.setdefault(srow.user_id, []).append((srow, min(1.0, hyb * prof_mult)))
 
@@ -175,9 +195,14 @@ async def ask_search(
         u_skills = sorted(skills_by_user.get(u.id, []), key=lambda x: x[1], reverse=True)
         u_job_row = job_by_user.get(u.id)
         u_job = (
-            compute_hybrid_score(u_job_row.vector_score, u_job_row.lexical_score,
-                                 vector_weight=hw.vector, lexical_weight=hw.lexical)
-            if u_job_row else 0.0
+            compute_hybrid_score(
+                u_job_row.vector_score,
+                u_job_row.lexical_score,
+                vector_weight=hw.vector,
+                lexical_weight=hw.lexical,
+            )
+            if u_job_row
+            else 0.0
         )
 
         init_score = u_inits[0][1] if u_inits else 0.0
@@ -194,28 +219,45 @@ async def ask_search(
         else:
             hybrid_total = round(raw, 4)
 
-        fresh_dates = [d for d in (
-            u_inits[0][0].updated_at if u_inits and u_inits[0][1] >= 0.15 else None,
-            u_skills[0][0].last_practiced_at if u_skills and u_skills[0][1] >= 0.15 else None,
-            u_job_row.updated_at if not u_inits and not u_skills and u_job_row else None,
-        ) if d is not None]
+        fresh_dates = [
+            d
+            for d in (
+                u_inits[0][0].updated_at if u_inits and u_inits[0][1] >= 0.15 else None,
+                u_skills[0][0].last_practiced_at if u_skills and u_skills[0][1] >= 0.15 else None,
+                u_job_row.updated_at if not u_inits and not u_skills and u_job_row else None,
+            )
+            if d is not None
+        ]
         freshness = compute_freshness_factor(
-            max(fresh_dates) if fresh_dates else None, now=now,
-            base=fw.base, decay_weight=fw.decay_weight, lambda_per_year=fw.lambda_per_year,
+            max(fresh_dates) if fresh_dates else None,
+            now=now,
+            base=fw.base,
+            decay_weight=fw.decay_weight,
+            lambda_per_year=fw.lambda_per_year,
         )
 
         urg = check_urgency_permission(
-            runtime_config, requester_role=viewer.role, requester_level=viewer.hierarchy_level,
-            target_level=u.hierarchy_level, urgency_level=payload.urgency_level,
-            urgency_reason=payload.urgency_reason, require_reason_check=True,
+            runtime_config,
+            requester_role=cast(UserRole, viewer.role),
+            requester_level=viewer.hierarchy_level,
+            target_level=u.hierarchy_level,
+            urgency_level=payload.urgency_level,
+            urgency_reason=payload.urgency_reason,
+            require_reason_check=True,
         )
         shield = compute_smoothing_multiplier(
-            runtime_config, load_7d=loads_7d.get(u.id, 0), weekly_quota_max=u.weekly_quota_max,
-            availability_status=u.availability_status, focus_until=u.focus_until,
-            urgency_level=payload.urgency_level, urgency_allowed=urg.allowed, now=now,
+            runtime_config,
+            load_7d=loads_7d.get(u.id, 0),
+            weekly_quota_max=u.weekly_quota_max,
+            availability_status=u.availability_status,
+            focus_until=u.focus_until,
+            urgency_level=payload.urgency_level,
+            urgency_allowed=urg.allowed,
+            now=now,
         )
-        hier = compute_hierarchy_factor(runtime_config, target_hierarchy_level=u.hierarchy_level,
-                                        hybrid_score=hybrid_total)
+        hier = compute_hierarchy_factor(
+            runtime_config, target_hierarchy_level=u.hierarchy_level, hybrid_score=hybrid_total
+        )
         final = round(hybrid_total * freshness * shield.combined_multiplier * hier, 4)
         if final <= 0.02:
             continue
@@ -223,27 +265,44 @@ async def ask_search(
         evidence: list[MatchEvidence] = []
         for irow, iscore in u_inits[:2]:
             if iscore >= 0.15:
-                evidence.append(MatchEvidence(
-                    source="initiative", label=irow.title,
-                    detail=f"Rôle : {irow.member_role} · Statut : {irow.status}",
-                    score=round(iscore, 4), vector_score=round(irow.vector_score, 4),
-                    lexical_score=round(irow.lexical_score, 4), entity_id=irow.initiative_id,
-                    status=irow.status, visibility=irow.visibility,
-                ))
+                evidence.append(
+                    MatchEvidence(
+                        source="initiative",
+                        label=irow.title,
+                        detail=f"Rôle : {irow.member_role} · Statut : {irow.status}",
+                        score=round(iscore, 4),
+                        vector_score=round(irow.vector_score, 4),
+                        lexical_score=round(irow.lexical_score, 4),
+                        entity_id=irow.initiative_id,
+                        status=irow.status,
+                        visibility=irow.visibility,
+                    )
+                )
         for srow, sscore in u_skills[:3]:
             if sscore >= 0.15:
-                evidence.append(MatchEvidence(
-                    source="skill", label=srow.skill_name,
-                    detail=f"Niveau {srow.proficiency_level}/5 · Validée",
-                    score=round(sscore, 4), vector_score=round(srow.vector_score, 4),
-                    lexical_score=round(srow.lexical_score, 4), entity_id=srow.skill_id,
-                ))
+                evidence.append(
+                    MatchEvidence(
+                        source="skill",
+                        label=srow.skill_name,
+                        detail=f"Niveau {srow.proficiency_level}/5 · Validée",
+                        score=round(sscore, 4),
+                        vector_score=round(srow.vector_score, 4),
+                        lexical_score=round(srow.lexical_score, 4),
+                        entity_id=srow.skill_id,
+                    )
+                )
         if u_job_row is not None and u_job >= 0.12:
-            evidence.append(MatchEvidence(
-                source="job_description", label=u_job_row.job_title, detail="Fiche de poste",
-                score=round(u_job, 4), vector_score=round(u_job_row.vector_score, 4),
-                lexical_score=round(u_job_row.lexical_score, 4), entity_id=u_job_row.job_id,
-            ))
+            evidence.append(
+                MatchEvidence(
+                    source="job_description",
+                    label=u_job_row.job_title,
+                    detail="Fiche de poste",
+                    score=round(u_job, 4),
+                    vector_score=round(u_job_row.vector_score, 4),
+                    lexical_score=round(u_job_row.lexical_score, 4),
+                    entity_id=u_job_row.job_id,
+                )
+            )
 
         formula = (
             f"{hybrid_total:.3f} × fraîcheur {freshness:.2f} "
@@ -251,34 +310,50 @@ async def ask_search(
             + (f" × hiérarchie {hier:.2f}" if hier < 1.0 else "")
             + f" = {final:.3f}"
         )
-        recommendations.append(ExpertRecommendationOut(
-            user_id=u.id, full_name=u.full_name, email=u.email, role=u.role,
-            hierarchy_level=u.hierarchy_level, department_id=u.department_id,
-            department_name=cand.department_name, job_title=cand.job_title,
-            score=final,
-            breakdown=ScoreBreakdown(
-                final_score=final, hybrid_score=hybrid_total,
-                initiatives_score=round(init_score, 4), skills_score=round(skill_score, 4),
-                job_description_score=round(u_job, 4),
-                weighted_initiatives=round(sw.initiatives * init_score, 4),
-                weighted_skills=round(sw.skills * skill_score, 4),
-                weighted_job_description=round(sw.job_description * u_job, 4),
-                rerouting_bonus=0.0, freshness_factor=freshness,
-                smoothing_factor=shield.combined_multiplier, hierarchy_factor=hier,
-                formula_summary=formula,
-            ),
-            shield=ShieldInfo(
-                combined_multiplier=shield.combined_multiplier, load_7d=shield.load_7d,
-                weekly_quota_max=shield.weekly_quota_max, is_high_load=shield.is_high_load,
-                is_focus=shield.is_focus, is_urgency_only=shield.is_urgency_only,
-                labels=shield.labels,
-            ),
-            urgency_allowed=urg.allowed, evidence=evidence,
-        ))
+        recommendations.append(
+            ExpertRecommendationOut(
+                user_id=u.id,
+                full_name=u.full_name,
+                email=u.email,
+                role=u.role,
+                hierarchy_level=u.hierarchy_level,
+                department_id=u.department_id,
+                department_name=cand.department_name,
+                job_title=cand.job_title,
+                score=final,
+                breakdown=ScoreBreakdown(
+                    final_score=final,
+                    hybrid_score=hybrid_total,
+                    initiatives_score=round(init_score, 4),
+                    skills_score=round(skill_score, 4),
+                    job_description_score=round(u_job, 4),
+                    weighted_initiatives=round(sw.initiatives * init_score, 4),
+                    weighted_skills=round(sw.skills * skill_score, 4),
+                    weighted_job_description=round(sw.job_description * u_job, 4),
+                    rerouting_bonus=0.0,
+                    freshness_factor=freshness,
+                    smoothing_factor=shield.combined_multiplier,
+                    hierarchy_factor=hier,
+                    formula_summary=formula,
+                ),
+                shield=ShieldInfo(
+                    combined_multiplier=shield.combined_multiplier,
+                    load_7d=shield.load_7d,
+                    weekly_quota_max=shield.weekly_quota_max,
+                    is_high_load=shield.is_high_load,
+                    is_focus=shield.is_focus,
+                    is_urgency_only=shield.is_urgency_only,
+                    labels=shield.labels,
+                ),
+                urgency_allowed=urg.allowed,
+                evidence=evidence,
+            )
+        )
 
     recommendations.sort(key=lambda r: r.score, reverse=True)
     return AskSearchOut(
-        query=query_clean, urgency_level=payload.urgency_level,
+        query=query_clean,
+        urgency_level=payload.urgency_level,
         similar_questions=similar_questions,
         experts=recommendations[: runtime_config.scoring.max_expert_results],
         embedding_model=embedding_model_name,

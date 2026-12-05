@@ -26,7 +26,9 @@ async def list_all(db: DbSession, user: CurrentUser, mine_only: bool = False) ->
 
 
 @router.post("", response_model=QuestionOut, status_code=201)
-async def create(db: DbSession, rcfg: RuntimeDep, user: CurrentUser, payload: QuestionCreateIn) -> QuestionOut:
+async def create(
+    db: DbSession, rcfg: RuntimeDep, user: CurrentUser, payload: QuestionCreateIn
+) -> QuestionOut:
     return await create_question(db, rcfg, user, payload)
 
 

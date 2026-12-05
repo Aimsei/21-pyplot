@@ -8,7 +8,6 @@ from fastapi import APIRouter
 
 from app.api.deps_auth import CurrentUser
 from app.core.deps import DbSession, RuntimeDep
-from app.core.errors import ForbiddenError
 from app.modules.auth_acl.services import require_roles
 from app.modules.compliance_jobs.services import run_gdpr_purge, run_maintenance_jobs
 

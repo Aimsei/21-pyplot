@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -22,7 +23,7 @@ class Department(UUIDMixin, TimestampMixin, Base):
     )
     site_location: Mapped[str | None] = mapped_column(String(120), nullable=True)
 
-    users: Mapped[list["User"]] = relationship(back_populates="department")
+    users: Mapped[list[User]] = relationship(back_populates="department")
 
 
 class SecurityGroup(UUIDMixin, TimestampMixin, Base):
@@ -46,7 +47,7 @@ class JobProfile(UUIDMixin, TimestampMixin, Base):
     title: Mapped[str] = mapped_column(String(180), nullable=False)
     summary: Mapped[str] = mapped_column(Text, nullable=False)
     responsibilities: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
-    embedding: Mapped[list[float] | None] = mapped_column(nullable=True)  # Vector(dim) en migration
+    embedding = mapped_column(Vector(384), nullable=True)  # Vector(dim) en migration
     tsv: Mapped[str | None] = mapped_column(nullable=True)  # TSVECTOR en migration
 
 
@@ -69,12 +70,14 @@ class User(UUIDMixin, TimestampMixin, Base):
     )
     focus_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     weekly_quota_max: Mapped[int] = mapped_column(Integer, nullable=False, server_default="10")
-    is_volunteer_reviewer: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    is_volunteer_reviewer: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default="false"
+    )
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
     departure_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     department: Mapped[Department | None] = relationship(back_populates="users")
-    group_memberships: Mapped[list["UserSecurityGroup"]] = relationship(back_populates="user")
+    group_memberships: Mapped[list[UserSecurityGroup]] = relationship(back_populates="user")
 
 
 class UserSecurityGroup(Base):
@@ -88,6 +91,8 @@ class UserSecurityGroup(Base):
     group_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("security_groups.id", ondelete="CASCADE"), primary_key=True
     )
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
     user: Mapped[User] = relationship(back_populates="group_memberships")

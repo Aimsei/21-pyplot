@@ -20,7 +20,9 @@ async def get_or_create_skill(session: AsyncSession, name: str) -> Skill:
     return skill
 
 
-async def list_user_skills(session: AsyncSession, user_id: uuid.UUID) -> list[tuple[UserSkill, Skill]]:
+async def list_user_skills(
+    session: AsyncSession, user_id: uuid.UUID
+) -> list[tuple[UserSkill, Skill]]:
     stmt = (
         select(UserSkill, Skill)
         .join(Skill, UserSkill.skill_id == Skill.id)

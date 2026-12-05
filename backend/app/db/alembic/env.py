@@ -5,15 +5,15 @@ from __future__ import annotations
 import asyncio
 import os
 from logging.config import fileConfig
-from pathlib import Path
 
 from alembic import context
-from sqlalchemy import pool
+from sqlalchemy import Connection, pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
+
+from app.db import models_registry  # noqa: F401
 
 # Importe le registry pour que Alembic voie tous les modèles
 from app.db.base import Base  # noqa: F401
-from app.db import models_registry  # noqa: F401
 
 config = context.config
 
@@ -42,7 +42,7 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
-def do_run_migrations(connection) -> None:
+def do_run_migrations(connection: Connection) -> None:
     context.configure(connection=connection, target_metadata=target_metadata)
     with context.begin_transaction():
         context.run_migrations()

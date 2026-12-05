@@ -20,7 +20,9 @@ async def get_current_user(
     x_dev_user_email: Annotated[str | None, Header()] = None,
 ) -> AuthenticatedUser:
     return await resolve_current_user(
-        db, rcfg, env,
+        db,
+        rcfg,
+        env,
         authorization_header=authorization,
         dev_user_id_header=x_dev_user_id,
         dev_user_email_header=x_dev_user_email,

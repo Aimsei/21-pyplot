@@ -4,7 +4,17 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.api.v1 import admin, auth, config, health, initiatives, questions, references, search, skills
+from app.api.v1 import (
+    admin,
+    auth,
+    config,
+    health,
+    initiatives,
+    questions,
+    references,
+    search,
+    skills,
+)
 
 api_router = APIRouter()
 api_router.include_router(health.router)

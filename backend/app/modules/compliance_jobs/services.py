@@ -22,21 +22,27 @@ async def run_gdpr_purge(session: AsyncSession, rcfg: RuntimeConfig) -> dict[str
         """),
         {"cutoff": cutoff},
     )
-    return {"purged": result.rowcount or 0}
+    rowcount = getattr(result, "rowcount", 0) or 0
+    return {"purged": rowcount}
 
 
 async def run_maintenance_jobs(session: AsyncSession) -> dict[str, int]:
     """Expirations : questions temporaires, modes Focus terminés."""
     now = datetime.now(UTC)
     q = await session.execute(
-        text("UPDATE questions SET status = 'expired' WHERE is_temporary AND expires_at < :now AND status <> 'expired'"),
+        text(
+            "UPDATE questions SET status = 'expired' WHERE is_temporary AND expires_at < :now AND status <> 'expired'"
+        ),
         {"now": now},
     )
     f = await session.execute(
         text("UPDATE users SET focus_until = NULL WHERE focus_until < :now"),
         {"now": now},
     )
-    return {"questions_expired": q.rowcount or 0, "focus_expired": f.rowcount or 0}
+    return {
+        "questions_expired": getattr(q, "rowcount", 0) or 0,
+        "focus_expired": getattr(f, "rowcount", 0) or 0,
+    }
 
 
 async def run_all_compliance_jobs(session: AsyncSession, rcfg: RuntimeConfig) -> None:

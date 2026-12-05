@@ -11,24 +11,28 @@ import httpx
 class EmbeddingsPort(Protocol):
     """Port d'abstraction pour le service d'embeddings."""
 
-    async def embed_one(self, text: str, *, input_type: Literal["query", "document"] = "query") -> list[float]:
-        ...
+    async def embed_one(
+        self, text: str, *, input_type: Literal["query", "document"] = "query"
+    ) -> list[float]: ...
 
     @property
-    def model_name(self) -> str:
-        ...
+    def model_name(self) -> str: ...
 
 
 class HttpEmbeddingsClient:
     """Client HTTP vers le microservice d'embeddings local (air-gapped)."""
 
-    def __init__(self, base_url: str, *, expected_dimension: int, timeout_seconds: float = 15.0) -> None:
+    def __init__(
+        self, base_url: str, *, expected_dimension: int, timeout_seconds: float = 15.0
+    ) -> None:
         self._base_url = base_url.rstrip("/")
         self._dim = expected_dimension
         self._timeout = timeout_seconds
         self._model = "remote"
 
-    async def embed_one(self, text: str, *, input_type: Literal["query", "document"] = "query") -> list[float]:
+    async def embed_one(
+        self, text: str, *, input_type: Literal["query", "document"] = "query"
+    ) -> list[float]:
         async with httpx.AsyncClient(timeout=self._timeout) as client:
             resp = await client.post(
                 f"{self._base_url}/embed",
@@ -38,7 +42,7 @@ class HttpEmbeddingsClient:
             vec = resp.json()["embedding"]
             if len(vec) != self._dim:
                 raise ValueError(f"Dimension embedding invalide: {len(vec)} != {self._dim}")
-            return vec
+            return [float(v) for v in vec]
 
     @property
     def model_name(self) -> str:
@@ -51,9 +55,11 @@ class LocalHashEmbeddingsClient:
     def __init__(self, *, expected_dimension: int = 384) -> None:
         self._dim = expected_dimension
 
-    async def embed_one(self, text: str, *, input_type: Literal["query", "document"] = "query") -> list[float]:
+    async def embed_one(
+        self, text: str, *, input_type: Literal["query", "document"] = "query"
+    ) -> list[float]:
         vec = [0.0] * self._dim
-        for i, tok in enumerate(text.lower().split()):
+        for tok in text.lower().split():
             h = hashlib.sha256(f"{input_type}:{tok}".encode()).digest()
             idx = int.from_bytes(h[:4], "big") % self._dim
             vec[idx] += 1.0

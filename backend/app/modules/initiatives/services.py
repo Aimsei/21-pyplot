@@ -8,7 +8,7 @@ from typing import cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config_runtime import InitiativeStatus, RuntimeConfig, VisibilityLevel
-from app.core.errors import ForbiddenError, NotFoundError
+from app.core.errors import NotFoundError
 from app.modules.auth_acl.schemas import AuthenticatedUser
 from app.modules.auth_acl.services import initiative_access_level
 from app.modules.initiatives import repositories
@@ -16,8 +16,6 @@ from app.modules.initiatives.models import Initiative
 from app.modules.initiatives.schemas import (
     InitiativeCreateIn,
     InitiativeOut,
-    SimilarityCheckOut,
-    SimilarityMatchOut,
 )
 
 
@@ -38,12 +36,17 @@ def project_initiative(
         raise NotFoundError("Initiative introuvable.")
     redacted = access == "summary"
     return InitiativeOut(
-        id=init.id, title=init.title, public_summary=init.public_summary,
+        id=init.id,
+        title=init.title,
+        public_summary=init.public_summary,
         full_description=None if redacted else init.full_description,
-        is_summary_redacted=redacted, visibility=cast(VisibilityLevel, init.visibility),
+        is_summary_redacted=redacted,
+        visibility=cast(VisibilityLevel, init.visibility),
         status=cast(InitiativeStatus, init.status),
         status_label=_status_label(rcfg, init.status),
-        department_name=dept_name, created_by_name=creator_name, created_at=init.created_at,
+        department_name=dept_name,
+        created_by_name=creator_name,
+        created_at=init.created_at,
     )
 
 
@@ -54,9 +57,7 @@ async def list_initiatives(
     *,
     status: str | None = None,
 ) -> list[InitiativeOut]:
-    rows = await repositories.list_visible_initiatives(
-        session, viewer.group_ids, status=status
-    )
+    rows = await repositories.list_visible_initiatives(session, viewer.group_ids, status=status)
     return [project_initiative(rcfg, viewer, i, dn, un) for i, dn, un in rows]
 
 

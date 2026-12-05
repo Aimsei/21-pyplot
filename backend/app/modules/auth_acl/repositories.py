@@ -8,7 +8,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.modules.identity_org.models import Department, JobProfile, SecurityGroup, User, UserSecurityGroup
+from app.modules.identity_org.models import (
+    Department,
+    JobProfile,
+    SecurityGroup,
+    User,
+    UserSecurityGroup,
+)
 
 
 async def fetch_user_with_context(
@@ -23,7 +29,9 @@ async def fetch_user_with_context(
         select(User)
         .options(
             selectinload(User.department),
-            selectinload(User.group_memberships).selectinload(UserSecurityGroup.group_id.cast(SecurityGroup)),
+            selectinload(User.group_memberships).selectinload(
+                UserSecurityGroup.group_id.cast(SecurityGroup)
+            ),
         )
         .where(User.is_active.is_(True))
     )
@@ -80,7 +88,7 @@ async def list_all_active_users_with_groups(
         .where(User.is_active.is_(True))
         .order_by(User.full_name)
     )
-    rows = []
+    rows: list[tuple[User, str | None, str | None, list[str]]] = []
     for user, dept_name in result.all():
         job_title = None
         if user.job_profile_id is not None:

@@ -34,7 +34,10 @@ def test_freshness_no_date() -> None:
 
 
 def test_hierarchy_factor_no_penalty_on_sharp_match(runtime_config_dev: RuntimeConfig) -> None:
-    assert compute_hierarchy_factor(runtime_config_dev, target_hierarchy_level=5, hybrid_score=0.9) == 1.0
+    assert (
+        compute_hierarchy_factor(runtime_config_dev, target_hierarchy_level=5, hybrid_score=0.9)
+        == 1.0
+    )
 
 
 def test_hierarchy_factor_penalty_on_generic(runtime_config_dev: RuntimeConfig) -> None:

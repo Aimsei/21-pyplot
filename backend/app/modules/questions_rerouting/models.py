@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -24,7 +25,7 @@ class Question(UUIDMixin, TimestampMixin, Base):
     )  # open | resolved | expired
     is_temporary: Mapped[bool] = mapped_column(nullable=False, server_default="true")
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    embedding: Mapped[list[float] | None] = mapped_column(nullable=True)  # Vector(dim)
+    embedding = mapped_column(Vector(384), nullable=True)  # Vector(dim)
     tsv: Mapped[str | None] = mapped_column(nullable=True)  # TSVECTOR
     usefulness_score: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     final_referent_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -34,7 +35,7 @@ class Question(UUIDMixin, TimestampMixin, Base):
     resolution_links: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default="[]")
     resolution_attachment_ref: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
-    rerouting_hops: Mapped[list["ReroutingHop"]] = relationship(
+    rerouting_hops: Mapped[list[ReroutingHop]] = relationship(
         back_populates="question", cascade="all, delete-orphan", order_by="ReroutingHop.hop_order"
     )
 

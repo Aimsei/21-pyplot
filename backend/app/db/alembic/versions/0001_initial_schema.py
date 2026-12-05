@@ -28,8 +28,6 @@ def _embedding_dim() -> int:
         return int(override)
     cfg_path = Path(os.environ.get("BUILD_CONFIG_PATH", "../config/build/build.yaml"))
     if cfg_path.exists():
-        import yaml
-
         from app.core.config_build import load_build_config
 
         return load_build_config(cfg_path).embedding.dimension
@@ -50,8 +48,18 @@ def upgrade() -> None:
         sa.Column("code", sa.String(80), nullable=False, unique=True),
         sa.Column("name", sa.String(160), nullable=False),
         sa.Column("description", sa.Text(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
     )
     op.create_index("ix_security_groups_code", "security_groups", ["code"])
 
@@ -68,8 +76,18 @@ def upgrade() -> None:
             nullable=True,
         ),
         sa.Column("site_location", sa.String(120), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
     )
     op.create_index("ix_departments_code", "departments", ["code"])
 
@@ -88,8 +106,18 @@ def upgrade() -> None:
         sa.Column("responsibilities", sa.Text(), nullable=False, server_default=""),
         sa.Column("embedding", Vector(dim), nullable=True),
         sa.Column("tsv", postgresql.TSVECTOR(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
     )
     op.execute(
         "CREATE INDEX ix_job_profiles_embedding_hnsw ON job_profiles "
@@ -124,8 +152,18 @@ def upgrade() -> None:
         sa.Column("is_volunteer_reviewer", sa.Boolean(), nullable=False, server_default="false"),
         sa.Column("is_active", sa.Boolean(), nullable=False, server_default="true"),
         sa.Column("departure_date", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
     )
     op.create_index("ix_users_email", "users", ["email"])
     op.create_index("ix_users_department", "users", ["department_id"])
@@ -145,7 +183,12 @@ def upgrade() -> None:
             sa.ForeignKey("security_groups.id", ondelete="CASCADE"),
             primary_key=True,
         ),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
     )
 
     # ── 6. skills ───────────────────────────────────────────────────────
@@ -157,8 +200,18 @@ def upgrade() -> None:
         sa.Column("synonyms", postgresql.JSONB(), nullable=False, server_default="[]"),
         sa.Column("embedding", Vector(dim), nullable=True),
         sa.Column("tsv", postgresql.TSVECTOR(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
     )
     op.execute(
         "CREATE INDEX ix_skills_embedding_hnsw ON skills "
@@ -172,16 +225,27 @@ def upgrade() -> None:
         "user_skills",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
         sa.Column(
-            "user_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+            "user_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("users.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column(
-            "skill_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("skills.id", ondelete="CASCADE"), nullable=False
+            "skill_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("skills.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("proficiency_level", sa.Integer(), nullable=False, server_default="3"),
         sa.Column("validation_status", sa.String(32), nullable=False, server_default="pending"),
         sa.Column("validated_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("last_practiced_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.UniqueConstraint("user_id", "skill_id", name="uq_user_skill"),
     )
     op.create_index("ix_user_skills_user", "user_skills", ["user_id"])
@@ -225,8 +289,18 @@ def upgrade() -> None:
         sa.Column("private_embedding", Vector(dim), nullable=True),
         sa.Column("public_tsv", postgresql.TSVECTOR(), nullable=True),
         sa.Column("private_tsv", postgresql.TSVECTOR(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         # Contraintes anti-fuite ACL
         sa.CheckConstraint(
             "visibility <> 'restricted' OR public_embedding IS NULL",
@@ -263,10 +337,18 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column(
-            "user_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+            "user_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("users.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("member_role", sa.String(50), nullable=False, server_default="member"),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
     )
     op.create_index("ix_initiative_members_initiative", "initiative_members", ["initiative_id"])
     op.create_index("ix_initiative_members_user", "initiative_members", ["user_id"])
@@ -282,9 +364,17 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column(
-            "skill_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("skills.id", ondelete="CASCADE"), nullable=False
+            "skill_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("skills.id", ondelete="CASCADE"),
+            nullable=False,
         ),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
     )
 
     # ── 11. initiative_links (doublons/synergies) ────────────────────────
@@ -305,7 +395,12 @@ def upgrade() -> None:
         ),
         sa.Column("link_type", sa.String(32), nullable=False, server_default="synergy"),
         sa.Column("similarity_score", sa.Float(), nullable=False, server_default="0"),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
     )
 
     # ── 12. questions ───────────────────────────────────────────────────
@@ -313,7 +408,10 @@ def upgrade() -> None:
         "questions",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
         sa.Column(
-            "author_id", postgresql.UUID(as_uuid=True), sa.ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+            "author_id",
+            postgresql.UUID(as_uuid=True),
+            sa.ForeignKey("users.id", ondelete="CASCADE"),
+            nullable=False,
         ),
         sa.Column("question_text", sa.Text(), nullable=False),
         sa.Column("status", sa.String(32), nullable=False, server_default="open"),
@@ -331,8 +429,18 @@ def upgrade() -> None:
         sa.Column("resolution_notes", sa.Text(), nullable=True),
         sa.Column("resolution_links", postgresql.JSONB(), nullable=False, server_default="[]"),
         sa.Column("resolution_attachment_ref", sa.String(255), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
     )
     op.execute(
         "CREATE INDEX ix_questions_embedding_hnsw ON questions "
@@ -365,7 +473,12 @@ def upgrade() -> None:
         ),
         sa.Column("hop_order", sa.Integer(), nullable=False),
         sa.Column("feedback", sa.String(32), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
     )
     op.create_index("ix_rerouting_hops_question", "rerouting_hops", ["question_id"])
 
@@ -392,7 +505,12 @@ def upgrade() -> None:
             sa.ForeignKey("questions.id", ondelete="SET NULL"),
             nullable=True,
         ),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.Column("anonymized_at", sa.DateTime(timezone=True), nullable=True),
     )
     op.create_index("ix_sollicitations_to_user", "sollicitations", ["to_user_id"])
@@ -441,12 +559,24 @@ def downgrade() -> None:
     op.execute("DROP TRIGGER IF EXISTS trg_initiative_creator_immutable ON initiatives")
     op.execute("DROP FUNCTION IF EXISTS check_restricted_no_public_embedding()")
     op.execute("DROP FUNCTION IF EXISTS prevent_initiative_creator_change()")
-    for table in reversed([
-        "sollicitations", "rerouting_hops", "questions", "initiative_links",
-        "initiative_skills", "initiative_members", "initiatives", "user_skills",
-        "skills", "user_security_groups", "users", "job_profiles", "departments",
-        "security_groups",
-    ]):
+    for table in reversed(
+        [
+            "sollicitations",
+            "rerouting_hops",
+            "questions",
+            "initiative_links",
+            "initiative_skills",
+            "initiative_members",
+            "initiatives",
+            "user_skills",
+            "skills",
+            "user_security_groups",
+            "users",
+            "job_profiles",
+            "departments",
+            "security_groups",
+        ]
+    ):
         op.drop_table(table)
     op.execute("DROP EXTENSION IF EXISTS vector CASCADE")
     op.execute("DROP EXTENSION IF EXISTS pg_trgm CASCADE")

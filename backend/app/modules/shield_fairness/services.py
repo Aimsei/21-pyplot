@@ -42,16 +42,23 @@ def compute_smoothing_multiplier(
     # Courbe inverse-power : plus la charge est élevée, plus le multiplicateur baisse
     ratio = load_7d / max(1, quota)
     if curve.type == "inverse_power":
-        mult = max(curve.min_multiplier, 1.0 / (1.0 + curve.overload_steepness * max(0.0, ratio - 1.0)))
+        mult = max(
+            curve.min_multiplier, 1.0 / (1.0 + curve.overload_steepness * max(0.0, ratio - 1.0))
+        )
     else:  # exponential
-        mult = max(curve.min_multiplier, math.exp(-curve.overload_steepness * max(0.0, ratio - 1.0)))
+        mult = max(
+            curve.min_multiplier, math.exp(-curve.overload_steepness * max(0.0, ratio - 1.0))
+        )
 
     labels: list[str] = []
     if is_high_load:
         labels.append("Très sollicité cette semaine")
     if is_focus:
         labels.append("En mode Focus")
-        mult = min(mult, curve.focus_urgent_multiplier if urgency_level != "normal" else curve.focus_multiplier)
+        mult = min(
+            mult,
+            curve.focus_urgent_multiplier if urgency_level != "normal" else curve.focus_multiplier,
+        )
     if is_urgency_only:
         labels.append("Urgences uniquement")
         if urgency_level == "normal" or not urgency_allowed:
@@ -59,7 +66,10 @@ def compute_smoothing_multiplier(
 
     return SmoothingResult(
         combined_multiplier=round(max(curve.min_multiplier, min(1.0, mult)), 4),
-        load_7d=load_7d, weekly_quota_max=quota,
-        is_high_load=is_high_load, is_focus=is_focus, is_urgency_only=is_urgency_only,
+        load_7d=load_7d,
+        weekly_quota_max=quota,
+        is_high_load=is_high_load,
+        is_focus=is_focus,
+        is_urgency_only=is_urgency_only,
         labels=labels,
     )

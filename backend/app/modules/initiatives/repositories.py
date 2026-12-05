@@ -6,11 +6,10 @@ import uuid
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from app.modules.auth_acl.services import sql_visible_initiative_filter
 from app.modules.identity_org.models import Department, User
-from app.modules.initiatives.models import Initiative, InitiativeMember
+from app.modules.initiatives.models import Initiative
 
 
 async def list_visible_initiatives(

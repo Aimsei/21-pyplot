@@ -29,5 +29,7 @@ async def claim(db: DbSession, user: CurrentUser, payload: SkillClaimIn) -> User
 
 
 @router.post("/{skill_id}/action", status_code=204)
-async def action(skill_id: uuid.UUID, db: DbSession, user: CurrentUser, payload: SkillActionIn) -> None:
+async def action(
+    skill_id: uuid.UUID, db: DbSession, user: CurrentUser, payload: SkillActionIn
+) -> None:
     await act_on_skill(db, user, str(skill_id), payload)

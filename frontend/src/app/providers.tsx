@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { apiRequest, getStoredDevUserId, setStoredDevUserId } from '@/shared/services/apiClient'
+import { apiRequest, setStoredDevUserId } from '@/shared/services/apiClient'
 import type { AuthenticatedUser, DevUserOption, PublicConfig } from '@/shared/types/api'
 
 const queryClient = new QueryClient({

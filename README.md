@@ -1,120 +1,61 @@
 # Expert Finder
 
-Plateforme de mise en relation entre collaborateurs et experts internes, conçue pour fonctionner en environnement **air-gapped** (réseau déconnecté d'Internet).
+Plateforme interne **100 % locale, air-gapped ready et sans LLM génératif** de mise en
+relation d'experts, d'apprentissage organisationnel par rerouting et de détection de
+doublons/synergies de projets.
+
+## Principes clés
+
+- **Zéro LLM / 100 % souverain** : embeddings open-weights exécutés localement (modèle figé au
+  `docker build`), aucun appel réseau au runtime (`HF_HUB_OFFLINE=1`, réseau Docker `internal`).
+- **Séparation 80/20** : aucune règle client codée en dur. Toute la gouvernance est pilotée par
+  `config/runtime/*.yaml`, validée fail-fast par Pydantic v2 au démarrage (validateurs croisés,
+  `extra="forbid"`, hash SHA-256 d'audit).
+- **ACL 3 niveaux** (`public` / `summary_only` / `restricted`) : pre-filtering SQL obligatoire
+  avant tout tri vectoriel, double colonne `public_embedding` / `private_embedding` jamais dans la
+  même requête, 404 anti-fuite sur les projets `restricted` non autorisés, triggers PostgreSQL.
+- **Scoring explicable** : recherche hybride pgvector HNSW (65 %) + lexical tsvector/pg_trgm (35 %),
+  pondération par source, fraîcheur, lissage anti-sur-sollicitation (plancher > 0).
+- **Conformité RGPD/CSE** : `expose_individual_rankings` verrouillé à `false` par Pydantic,
+  purge glissante des identifiants nominatifs (30 j par défaut) via APScheduler.
+
+## Architecture
+
+```
+backend/    FastAPI async + SQLAlchemy 2.0 + Alembic + Pydantic v2 (uv, ruff, mypy strict)
+  app/core/     settings, session (pooling), deps (DI), errors, config_build, config_runtime
+  app/db/       base (mixins UUID/timestamps), models_registry, alembic (async), seed
+  app/modules/  10 domaines : chaque module = models.py + repositories.py + schemas.py + services.py
+  app/api/      routeurs v1 (validation d'entrée + délégation au module, DI via Depends)
+frontend/   React 19 + Vite 6 + TanStack Query + react-router, TypeScript strict, pnpm
+  src/app/      providers (Query/Auth/Config), App (routing)
+  src/shared/   types/api.ts, services/apiClient (fetch), components/ui, hooks, styles
+  src/features/ 5 parcours en miroir du backend (components/hooks/services/pages)
+config/     build/ (3 profils : dev 384d, prod bge-m3 1024d, light hash) + runtime/ (dev + example)
+deploy/     4 Dockerfiles multi-stage non-root, compose base/dev/prod/airgapped, nginx
+.github/    CI : ruff, mypy strict, pytest+coverage, pip-audit, gitleaks, frontend, docker build
+```
 
 ## Démarrage rapide
 
 ```bash
-# 1. Copier les variables d'environnement
 cp .env.example .env
-
-# 2. Lancer toute l'architecture (build + démarrage des 4 conteneurs)
-make up
-# ou directement :
-docker compose up --build -d
-
-# 3. Vérifier que tout tourne
-make ps
-make health
-
-# 4. Ouvrir l'interface
+docker compose up --build          # base + dev (réseau non-internal, ports exposés)
 # → http://localhost:8080
 ```
 
-## Commandes utiles
-
-| Commande | Description |
-|---|---|
-| `make up` | Build et démarre les 4 conteneurs |
-| `make down` | Arrête les conteneurs |
-| `make logs` | Logs de tous les services |
-| `make ps` | État des conteneurs |
-| `make health` | Health check de l'API |
-| `make test` | Tests unitaires backend |
-| `make test-acl` | Tests d'isolation ACL uniquement |
-| `make audit` | Audit de la configuration |
-| `make clean` | Supprime tout (conteneurs + volumes + images) |
-
-## Architecture des conteneurs
-
-```
-┌─────────────────────────────────────────┐
-│  frontend (Nginx + React)  :80          │  ← point d'entrée unique
-│  ├── fichiers statiques                 │
-│  └── reverse proxy /api/ → backend:8000 │
-├─────────────────────────────────────────┤
-│  backend (FastAPI)         :8000         │  ← API + Workers (réseau interne)
-│  ├── /api/v1/search/experts              │
-│  ├── /api/v1/questions/*                 │
-│  ├── /api/v1/projects/*                  │
-│  └── ...                                 │
-├─────────────────────────────────────────┤
-│  embeddings (SentenceTransformers) :8080 │  ← vectorisation locale
-├─────────────────────────────────────────┤
-│  db (PostgreSQL + pgvector)    :5432     │  ← stockage persistant
-└─────────────────────────────────────────┘
-         réseau Docker interne isolé (pas d'Internet)
-```
-
-## Tester les endpoints API
+## Qualité (tout est vert)
 
 ```bash
-# Health check
-curl http://localhost:8080/api/v1/health
-
-# Config publique runtime
-curl http://localhost:8080/api/v1/config/public | python3 -m json.tool
-
-# Recherche d'experts (flux principal)
-curl -X POST http://localhost:8080/api/v1/search/experts \
-  -H "Content-Type: application/json" \
-  -d '{"query": "Expert en cybersécurité et pare-feu", "limit": 5}' | python3 -m json.tool
-
-# Lister les projets
-curl http://localhost:8080/api/v1/projects | python3 -m json.tool
-
-# Créer une question
-curl -X POST http://localhost:8080/api/v1/questions \
-  -H "Content-Type: application/json" \
-  -d '{"content": "Comment configurer le VPN ?", "is_temporary": true}' | python3 -m json.tool
+make check
+# backend : ruff clean + mypy strict clean + 29 tests unitaires
+# frontend : eslint clean + tsc strict clean + 3 tests vitest + build OK
 ```
 
-## Développement local (sans Docker)
+## Production air-gapped
 
 ```bash
-# Backend
-cd backend
-source .venv/bin/activate
-uvicorn app.main:app --reload --port 8000
-
-# Frontend (dans un autre terminal)
-cd frontend
-npm install
-npm run dev   # → http://localhost:3000 (proxy /api → localhost:8000)
-
-# Tests
-cd backend && pytest tests/ -v
+docker compose -f deploy/compose/docker-compose.base.yml \
+  -f deploy/compose/docker-compose.prod.yml \
+  -f deploy/compose/docker-compose.airgapped.yml up -d --no-build
 ```
-
-## Structure du projet
-
-```
-├── docker-compose.yml       # Lancement complet (racine)
-├── Makefile                 # Commandes raccourcies
-├── config/                  # Config build + runtime (YAML + schémas JSON)
-├── backend/                 # FastAPI async — 11 modules métier
-│   ├── app/core/            #   config, logging, sécurité, erreurs
-│   ├── app/db/              #   modèles SQLAlchemy + pgvector
-│   ├── app/modules/         #   11 domaines métier isolés
-│   ├── app/api/             #   6 routeurs HTTP
-│   └── tests/               #   tests ACL, scoring, core
-├── frontend/                # React + Vite + TypeScript
-│   └── src/features/        #   6 features miroirs du backend
-├── deploy/                  # Dockerfiles, compose, proxy nginx
-├── scripts/                 # audit_config.sh, export_airgapped.sh
-└── docs/                    # architecture, déploiement, sécurité
-```
-
-## Sécurité
-
-Voir [docs/securite.md](docs/securite.md) pour les tests d'isolation ACL et la conformité RGPD/CSE.

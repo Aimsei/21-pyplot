@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -55,17 +54,23 @@ def create_app(
 
         logger.info(
             "Backend démarré — build=%s runtime_hash=%s auth=%s",
-            bcfg.app.version, rcfg.content_hash()[:12], rcfg.auth.mode,
+            bcfg.app.version,
+            rcfg.content_hash()[:12],
+            rcfg.auth.mode,
         )
 
         scheduler: AsyncIOScheduler | None = None
         if enable_scheduler and rcfg.compliance.enable_background_scheduler:
             scheduler = AsyncIOScheduler()
             scheduler.add_job(
-                run_all_compliance_jobs, "interval", hours=24,
-                args=[], id="compliance_daily",
+                run_all_compliance_jobs,
+                "interval",
+                hours=24,
+                args=[],
+                id="compliance_daily",
                 kwargs={"rcfg": rcfg},
             )
+
             # APScheduler ne peut pas passer de session async directement : wrapper
             async def _job() -> None:
                 async with session_factory() as session:

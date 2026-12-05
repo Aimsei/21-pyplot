@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from fastapi import APIRouter, Request
 
 from app.api.deps_auth import CurrentUser
@@ -14,7 +16,7 @@ router = APIRouter(prefix="/search", tags=["search"])
 
 
 def _embeddings(request: Request) -> EmbeddingsPort:
-    return request.app.state.embeddings_client
+    return cast(EmbeddingsPort, request.app.state.embeddings_client)
 
 
 @router.post("/experts", response_model=AskSearchOut)
@@ -27,6 +29,10 @@ async def search_experts(
 ) -> AskSearchOut:
     emb = _embeddings(request)
     return await ask_search(
-        db, emb, rcfg, user, payload,
+        db,
+        emb,
+        rcfg,
+        user,
+        payload,
         embedding_model_name=emb.model_name,
     )

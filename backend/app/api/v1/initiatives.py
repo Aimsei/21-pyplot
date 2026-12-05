@@ -22,7 +22,9 @@ async def list_all(
 
 
 @router.post("", response_model=InitiativeOut, status_code=201)
-async def create(db: DbSession, rcfg: RuntimeDep, user: CurrentUser, payload: InitiativeCreateIn) -> InitiativeOut:
+async def create(
+    db: DbSession, rcfg: RuntimeDep, user: CurrentUser, payload: InitiativeCreateIn
+) -> InitiativeOut:
     return await create_initiative(db, rcfg, user, payload)
 
 

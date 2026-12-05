@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -20,7 +21,7 @@ class Skill(UUIDMixin, TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
     category: Mapped[str] = mapped_column(String(100), nullable=False, server_default="general")
     synonyms: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default="[]")
-    embedding: Mapped[list[float] | None] = mapped_column(nullable=True)  # Vector(dim) en migration
+    embedding = mapped_column(Vector(384), nullable=True)  # Vector(dim) en migration
     tsv: Mapped[str | None] = mapped_column(nullable=True)  # TSVECTOR en migration
 
 
@@ -40,7 +41,9 @@ class UserSkill(UUIDMixin, Base):
         String(32), nullable=False, server_default="pending"
     )  # pending | validated | masked
     validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    last_practiced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_practiced_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, nullable=False
     )

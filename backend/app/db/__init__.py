@@ -66,10 +66,18 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
 
 
 async def init_db() -> None:
-    """Initialise la connexion (à appeler au démarrage)."""
+    """Initialise la connexion et crée le schéma (tables + extensions)."""
+    from sqlalchemy import text
+
+    from app.db.models import Base
+
     engine = get_engine()
     async with engine.begin() as conn:
-        await conn.execute(__import__("sqlalchemy").text("SELECT 1"))
+        # Extensions pgvector + pg_trgm
+        await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+        await conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
+        # Création de toutes les tables si elles n'existent pas
+        await conn.run_sync(Base.metadata.create_all)
 
 
 async def close_db() -> None:

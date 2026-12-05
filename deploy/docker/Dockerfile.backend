@@ -30,6 +30,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY --from=builder /install /usr/local
 COPY backend/app ./app
+COPY config/runtime/runtime.schema.json /config/runtime/runtime.schema.json
+COPY config/build/build.schema.json /config/build/build.schema.json
+RUN chmod -R 755 /config
 
 # Config runtime montée en lecture seule ici (créé en root avant le switch user)
 RUN mkdir -p /etc/expert-finder
@@ -46,6 +49,6 @@ ENV RUNTIME_CONFIG_PATH=/etc/expert-finder/runtime.yaml
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD python -c "import httpx; httpx.get('http://localhost:8000/api/v1/health').raise_for_status()"
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

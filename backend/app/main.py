@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 
 from app.api import (
     config_routes,
+    dev_routes,
     initiative_routes,
     manager_routes,
     profile_routes,
@@ -86,6 +87,7 @@ app.include_router(question_routes.router)
 app.include_router(initiative_routes.router)
 app.include_router(profile_routes.router)
 app.include_router(manager_routes.router)
+app.include_router(dev_routes.router)
 
 
 @app.get("/")

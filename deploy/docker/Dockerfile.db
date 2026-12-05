@@ -9,6 +9,7 @@ FROM pgvector/pgvector:0.8.0-pg16 AS runtime
 
 # Configuration durcie (montée aussi via volume possible)
 COPY deploy/docker/postgresql.conf /etc/postgresql/postgresql.conf
+RUN chmod 644 /etc/postgresql/postgresql.conf
 
 ENV POSTGRES_DB=expert_finder
 ENV PGDATA=/var/lib/postgresql/data/pgdata

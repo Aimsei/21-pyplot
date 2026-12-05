@@ -1,0 +1,17 @@
+# ============================================================
+# Docker Compose Override — Développement local uniquement
+# ============================================================
+# Usage: docker compose up -d  (détecte automatiquement cet override)
+# Ajoute la publication du port backend pour tester l'API directement
+# même si le réseau interne bloque l'accès au frontend.
+# NE PAS UTILISER EN PRODUCTION (en prod, seul le frontend est exposé).
+# ============================================================
+
+services:
+  backend:
+    ports:
+      - "8000:8000"
+
+  embeddings:
+    ports:
+      - "8081:8080"

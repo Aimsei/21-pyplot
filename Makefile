@@ -33,16 +33,16 @@ test:
 check: lint typecheck test
 
 migrate:
-	$(COMPOSE_DEV) exec backend uv run alembic upgrade head
+	$(COMPOSE_DEV) exec backend alembic upgrade head
 
 seed:
-	$(COMPOSE_DEV) exec backend uv run python -m app.cli seed
+	$(COMPOSE_DEV) exec backend python -m app.cli seed
 
 purge-gdpr:
-	$(COMPOSE_DEV) exec backend uv run python -m app.cli purge-gdpr
+	$(COMPOSE_DEV) exec backend python -m app.cli purge-gdpr
 
 maintenance:
-	$(COMPOSE_DEV) exec backend uv run python -m app.cli run-maintenance
+	$(COMPOSE_DEV) exec backend python -m app.cli run-maintenance
 
 validate-config:
 	cd backend && uv run python ../scripts/validate_config.py \

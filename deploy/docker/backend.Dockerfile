@@ -29,9 +29,9 @@ COPY backend/alembic.ini /app/alembic.ini
 COPY backend/app /app/app
 
 # Optionnel : pilotes connecteurs lourds activés uniquement via build.yaml
-RUN LDAP_ENABLED=$(uv run python -c "import yaml; print(yaml.safe_load(open('/app/config/build.yaml'))['connectors_build']['enable_ldap_driver'])") \
+RUN LDAP_ENABLED=$(/app/.venv/bin/python -c "import yaml; print(yaml.safe_load(open('/app/config/build.yaml'))['connectors_build']['enable_ldap_driver'])") \
     && if [ "${LDAP_ENABLED}" = "True" ]; then \
-         uv pip install ldap3; \
+         uv pip install --python /app/.venv/bin/python ldap3; \
        fi \
     && useradd --create-home --shell /usr/sbin/nologin --uid 10001 appuser \
     && chown -R appuser:appuser /app

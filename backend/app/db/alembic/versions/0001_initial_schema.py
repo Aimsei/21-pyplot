@@ -770,11 +770,14 @@ def upgrade() -> None:
                 setweight(to_tsvector('french', coalesce(NEW.responsibilities, '')), 'C');
             RETURN NEW;
         END;
-        $$ LANGUAGE plpgsql;
-
+        $$ LANGUAGE plpgsql
+        """
+    )
+    op.execute(
+        """
         CREATE TRIGGER trg_job_descriptions_tsv
         BEFORE INSERT OR UPDATE OF title, summary, responsibilities ON job_descriptions
-        FOR EACH ROW EXECUTE FUNCTION fn_job_descriptions_tsv();
+        FOR EACH ROW EXECUTE FUNCTION fn_job_descriptions_tsv()
         """
     )
 
@@ -789,11 +792,14 @@ def upgrade() -> None:
                 setweight(to_tsvector('french', coalesce(NEW.description, '')), 'C');
             RETURN NEW;
         END;
-        $$ LANGUAGE plpgsql;
-
+        $$ LANGUAGE plpgsql
+        """
+    )
+    op.execute(
+        """
         CREATE TRIGGER trg_skills_tsv
         BEFORE INSERT OR UPDATE OF name, synonyms, category, description ON skills
-        FOR EACH ROW EXECUTE FUNCTION fn_skills_tsv();
+        FOR EACH ROW EXECUTE FUNCTION fn_skills_tsv()
         """
     )
 
@@ -826,11 +832,14 @@ def upgrade() -> None:
             END IF;
             RETURN NEW;
         END;
-        $$ LANGUAGE plpgsql;
-
+        $$ LANGUAGE plpgsql
+        """
+    )
+    op.execute(
+        """
         CREATE TRIGGER trg_initiatives_tsv
         BEFORE INSERT OR UPDATE OF title, public_summary, full_description, visibility ON initiatives
-        FOR EACH ROW EXECUTE FUNCTION fn_initiatives_tsv();
+        FOR EACH ROW EXECUTE FUNCTION fn_initiatives_tsv()
         """
     )
 
@@ -846,11 +855,14 @@ def upgrade() -> None:
             END IF;
             RETURN NEW;
         END;
-        $$ LANGUAGE plpgsql;
-
+        $$ LANGUAGE plpgsql
+        """
+    )
+    op.execute(
+        """
         CREATE TRIGGER trg_initiatives_immutable_paternity
         BEFORE UPDATE ON initiatives
-        FOR EACH ROW EXECUTE FUNCTION fn_initiatives_immutable_paternity();
+        FOR EACH ROW EXECUTE FUNCTION fn_initiatives_immutable_paternity()
         """
     )
 
@@ -864,11 +876,14 @@ def upgrade() -> None:
                 setweight(to_tsvector('french', coalesce(NEW.resolution_notes, '')), 'C');
             RETURN NEW;
         END;
-        $$ LANGUAGE plpgsql;
-
+        $$ LANGUAGE plpgsql
+        """
+    )
+    op.execute(
+        """
         CREATE TRIGGER trg_questions_tsv
         BEFORE INSERT OR UPDATE OF question_text, resolution_notes ON questions
-        FOR EACH ROW EXECUTE FUNCTION fn_questions_tsv();
+        FOR EACH ROW EXECUTE FUNCTION fn_questions_tsv()
         """
     )
 

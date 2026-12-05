@@ -1,0 +1,233 @@
+import { useState } from "react";
+import { Badge } from "../../../shared/components/Badge";
+import { formatDate, questionStatusLabel } from "../../../shared/services/formatters";
+import type { Question, QuestionDetail, UserDirectoryItem } from "../../../shared/types/api";
+
+interface QuestionFeedbackCardProps {
+  question: Question;
+  detail?: QuestionDetail;
+  isAuthor: boolean;
+  canReroute: boolean;
+  directory: UserDirectoryItem[];
+  onLoadDetail: (id: string) => void;
+  onVote: (id: string, isUseful: boolean) => void;
+  onResolve: (
+    id: string,
+    status: "resolved" | "unresolved" | "unknown",
+    notes: string,
+    linksRaw: string,
+    attachmentRef: string,
+  ) => void;
+  onReroute: (id: string, toUserId: string, reason: string) => void;
+}
+
+export function QuestionFeedbackCard({
+  question,
+  detail,
+  isAuthor,
+  canReroute,
+  directory,
+  onLoadDetail,
+  onVote,
+  onResolve,
+  onReroute,
+}: QuestionFeedbackCardProps) {
+  const [showResolve, setShowResolve] = useState(false);
+  const [showReroute, setShowReroute] = useState(false);
+
+  const [status, setStatus] = useState<"resolved" | "unresolved" | "unknown">(
+    question.status === "open" ? "resolved" : question.status,
+  );
+  const [notes, setNotes] = useState(question.resolution_notes ?? "");
+  const [linksRaw, setLinksRaw] = useState(question.resolution_links.join("\n"));
+  const [attachmentRef, setAttachmentRef] = useState(question.resolution_attachment_ref ?? "");
+
+  const [toUserId, setToUserId] = useState("");
+  const [rerouteReason, setRerouteReason] = useState("");
+
+  const candidates = directory.filter((u) => u.id !== question.final_referent_id);
+
+  return (
+    <article className="card stack">
+      <div className="row-between">
+        <h3>{question.question_text}</h3>
+        <div className="row">
+          <Badge tone={question.status === "resolved" ? "ok" : "warn"}>
+            {questionStatusLabel(question.status)}
+          </Badge>
+          {question.is_expired ? <Badge tone="danger">Expirée</Badge> : null}
+          {question.is_temporary && !question.is_expired ? (
+            <Badge tone="warn">Expire le {formatDate(question.expires_at)}</Badge>
+          ) : null}
+        </div>
+      </div>
+
+      <small className="muted">
+        Demandeur : {question.author_name ?? "—"} · Référent actuel :{" "}
+        <strong>{question.final_referent_name ?? "—"}</strong> · Créée le{" "}
+        {formatDate(question.created_at)} · Utilité : {question.usefulness_score}
+        {question.reroute_count > 0 ? ` · ${question.reroute_count} redirection(s)` : ""}
+      </small>
+
+      {question.resolution_notes ? (
+        <div className="card-muted">
+          <strong>Compte-rendu libre :</strong>
+          <p>{question.resolution_notes}</p>
+          {question.resolution_links.length > 0 ? (
+            <p className="mono">{question.resolution_links.join(" | ")}</p>
+          ) : null}
+          {question.resolution_attachment_ref ? (
+            <small className="muted">Référence pièce jointe : {question.resolution_attachment_ref}</small>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="row">
+        <button
+          type="button"
+          className={question.my_vote === true ? "primary" : undefined}
+          onClick={() => onVote(question.id, true)}
+        >
+          Utile
+        </button>
+        <button
+          type="button"
+          className={question.my_vote === false ? "danger" : undefined}
+          onClick={() => onVote(question.id, false)}
+        >
+          Pas utile
+        </button>
+
+        {isAuthor ? (
+          <button type="button" onClick={() => setShowResolve((v) => !v)}>
+            {showResolve ? "Fermer la clôture" : "Clôturer / Compte-rendu"}
+          </button>
+        ) : null}
+
+        {canReroute ? (
+          <button type="button" onClick={() => setShowReroute((v) => !v)}>
+            {showReroute ? "Annuler redirection" : "Mauvais référent → Rediriger"}
+          </button>
+        ) : null}
+
+        {question.reroute_count > 0 ? (
+          <button type="button" onClick={() => onLoadDetail(question.id)}>
+            Voir la chaîne de rerouting ({question.reroute_count})
+          </button>
+        ) : null}
+      </div>
+
+      {detail && detail.reroutes.length > 0 ? (
+        <div className="card-muted">
+          <strong>Chaîne de redirection :</strong>
+          <ol style={{ margin: "0.3rem 0 0 1.2rem", padding: 0 }}>
+            {detail.reroutes.map((step) => (
+              <li key={step.id}>
+                {step.from_user_name} → <strong>{step.to_user_name}</strong>
+                {step.reason ? ` (« ${step.reason} »)` : ""}{" "}
+                <small className="muted">({formatDate(step.created_at)})</small>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
+
+      {showResolve && isAuthor ? (
+        <form
+          className="card-muted stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onResolve(question.id, status, notes, linksRaw, attachmentRef);
+            setShowResolve(false);
+          }}
+        >
+          <strong>Clôture (réservée au demandeur, compte-rendu optionnel)</strong>
+          <label className="field">
+            <span>Statut</span>
+            <select
+              value={status}
+              onChange={(e) =>
+                setStatus(e.target.value as "resolved" | "unresolved" | "unknown")
+              }
+            >
+              <option value="resolved">Résolu</option>
+              <option value="unresolved">Non résolu</option>
+              <option value="unknown">Ne sait pas</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>Compte-rendu libre (optionnel, non retraité automatiquement)</span>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Quelques phrases utiles pour le prochain collègue…"
+            />
+          </label>
+          <label className="field">
+            <span>Liens associés (un par ligne, ex. PR GitLab / ticket / doc)</span>
+            <textarea
+              rows={2}
+              value={linksRaw}
+              onChange={(e) => setLinksRaw(e.target.value)}
+              placeholder="https://gitlab.internal/..."
+            />
+          </label>
+          <label className="field">
+            <span>Référence pièce jointe / capture (optionnel)</span>
+            <input
+              type="text"
+              value={attachmentRef}
+              onChange={(e) => setAttachmentRef(e.target.value)}
+              placeholder="Ex : procedure-mtls-v2.pdf"
+            />
+          </label>
+          <div className="row">
+            <button type="submit" className="primary">
+              Enregistrer la clôture
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      {showReroute && canReroute ? (
+        <form
+          className="card-muted stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onReroute(question.id, toUserId, rerouteReason);
+            setShowReroute(false);
+            setToUserId("");
+            setRerouteReason("");
+          }}
+        >
+          <strong>Rediriger vers le bon référent</strong>
+          <label className="field">
+            <span>Nouveau référent</span>
+            <select value={toUserId} onChange={(e) => setToUserId(e.target.value)} required>
+              <option value="">Choisir un collègue…</option>
+              {candidates.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.full_name} — {u.job_title ?? u.role} ({u.department_name})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Motif de redirection (optionnel)</span>
+            <input
+              type="text"
+              value={rerouteReason}
+              onChange={(e) => setRerouteReason(e.target.value)}
+              placeholder="Ex : C'est plutôt géré par l'équipe PKI"
+            />
+          </label>
+          <div className="row">
+            <button type="submit" className="primary">
+              Confirmer la redirection
+            </button>
+          </div>
+        </form>
+      ) : null}
+    </article>
+  );
+}

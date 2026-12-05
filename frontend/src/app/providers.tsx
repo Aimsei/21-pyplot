@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { apiRequest, setStoredDevUserId } from '@/shared/services/apiClient'
-import type { AuthenticatedUser, DevUserOption, PublicConfig } from '@/shared/types/api'
+import type { AuthenticatedUser, DevUserOption, PublicRuntimeConfig } from '@/shared/types/api'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -65,16 +65,16 @@ export function useAuth(): AuthContextValue {
 
 // ── Config context (public runtime config) ─────────────────────────────────
 interface ConfigContextValue {
-  config: PublicConfig | null
+  config: PublicRuntimeConfig | null
 }
 
 const ConfigContext = createContext<ConfigContextValue | null>(null)
 
 export function ConfigProvider({ children }: { children: ReactNode }) {
-  const [config, setConfig] = useState<PublicConfig | null>(null)
+  const [config, setConfig] = useState<PublicRuntimeConfig | null>(null)
 
   useEffect(() => {
-    apiRequest<PublicConfig>('/config/public')
+    apiRequest<PublicRuntimeConfig>('/config/public')
       .then(setConfig)
       .catch(() => setConfig(null))
   }, [])

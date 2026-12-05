@@ -1,36 +1,190 @@
-import type { ExpertRecommendation } from '@/shared/types/api'
-import { Badge, Button, Card } from '@/shared/components/ui'
+import { Badge, type BadgeTone } from "../../../shared/components/Badge";
+import { ContactPanel } from "../../../shared/components/ContactPanel";
+import { formatPercent } from "../../../shared/services/formatters";
+import type { ExpertRecommendation, MessagingChannel } from "../../../shared/types/api";
 
-export function ExpertCard({ expert }: { expert: ExpertRecommendation }) {
+interface ExpertCardProps {
+  expert: ExpertRecommendation;
+  rank: number;
+  isContactOpen: boolean;
+  isSolicitationSaved: boolean;
+  onRequestContact: (userId: string, channel?: MessagingChannel) => void;
+  onToggleContact: () => void;
+}
+
+function badgeToneForShield(label: string): BadgeTone {
+  if (label.includes("Très sollicité")) return "warn";
+  if (label.includes("Focus")) return "danger";
+  if (label.includes("Urgences")) return "warn";
+  if (label === "Disponible") return "ok";
+  return "neutral";
+}
+
+function sourceLabel(src: string): string {
+  switch (src) {
+    case "initiative":
+      return "Projet";
+    case "skill":
+      return "Compétence";
+    case "job_description":
+      return "Fiche de poste";
+    case "rerouting":
+      return "Rerouting";
+    default:
+      return src;
+  }
+}
+
+export function ExpertCard({
+  expert,
+  rank,
+  isContactOpen,
+  isSolicitationSaved,
+  onRequestContact,
+  onToggleContact,
+}: ExpertCardProps) {
+  const b = expert.breakdown;
   return (
-    <Card>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+    <article className="card stack">
+      <div className="row-between">
         <div>
-          <h4 style={{ margin: 0 }}>{expert.full_name}</h4>
-          <p style={{ margin: '0.25rem 0', color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>
-            {expert.job_title ?? expert.role} · {expert.department_name ?? '—'}
-          </p>
+          <h3>
+            #{rank} — {expert.full_name}
+          </h3>
+          <small className="muted">
+            {expert.job_title ?? "Poste non renseigné"} · {expert.department_name} ·{" "}
+            <span className="mono">{expert.email}</span>
+          </small>
         </div>
-        <Badge variant="info">Score {(expert.score * 100).toFixed(1)}%</Badge>
+
+        <div className="row">
+          <Badge tone="info">Score {formatPercent(expert.score)}</Badge>
+          {expert.shield.badges.map((lbl) => (
+            <Badge key={lbl} tone={badgeToneForShield(lbl)}>
+              {lbl}
+            </Badge>
+          ))}
+          {expert.is_volunteer_reviewer ? (
+            <Badge tone="neutral">Volontaire Esprit critique</Badge>
+          ) : null}
+        </div>
       </div>
-      {expert.shield.labels.map((label) => (
-        <Badge key={label} variant="warning">{label}</Badge>
-      ))}
-      <div style={{ marginTop: '0.5rem' }}>
-        {expert.evidence.map((ev, i) => (
-          <div key={i} style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-            <strong>{ev.label}</strong> — {ev.detail}
+
+      {/* Preuves explicables (Boîte blanche) */}
+      <div>
+        <strong>Pourquoi ce profil est recommandé :</strong>
+        {expert.evidence.length === 0 ? (
+          <p className="muted">Correspondance faible sur les critères disponibles.</p>
+        ) : (
+          <ul style={{ margin: "0.3rem 0 0 1.2rem", padding: 0 }}>
+            {expert.evidence.map((ev, idx) => (
+              <li key={`${ev.source}-${ev.label}-${idx}`}>
+                <Badge>{sourceLabel(ev.source)}</Badge> <strong>{ev.label}</strong>
+                {ev.detail ? <span className="muted"> — {ev.detail}</span> : null}{" "}
+                <span className="mono muted">
+                  ({ev.source === "rerouting" ? `${ev.score >= 0 ? "+" : ""}${ev.score.toFixed(3)}` : formatPercent(ev.score)})
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <details>
+        <summary>Détail transparent du score (boîte blanche)</summary>
+        <div className="card-muted stack" style={{ marginTop: "0.4rem" }}>
+          <div className="mono">{b.formula_summary}</div>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Composante</th>
+                  <th>Brut</th>
+                  <th>Pondéré / Facteur</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Projets accessibles (50 %)</td>
+                  <td className="mono">{b.initiatives_score.toFixed(3)}</td>
+                  <td className="mono">{b.weighted_initiatives.toFixed(3)}</td>
+                </tr>
+                <tr>
+                  <td>Compétences validées non masquées (35 %)</td>
+                  <td className="mono">{b.skills_score.toFixed(3)}</td>
+                  <td className="mono">{b.weighted_skills.toFixed(3)}</td>
+                </tr>
+                <tr>
+                  <td>Fiche de poste (15 %)</td>
+                  <td className="mono">{b.job_description_score.toFixed(3)}</td>
+                  <td className="mono">{b.weighted_job_description.toFixed(3)}</td>
+                </tr>
+                <tr>
+                  <td>Bonus / Malus rerouting</td>
+                  <td className="mono">—</td>
+                  <td className="mono">
+                    {b.rerouting_bonus >= 0 ? "+" : ""}
+                    {b.rerouting_bonus.toFixed(3)}
+                  </td>
+                </tr>
+                <tr>
+                  <td>Fraîcheur temporelle</td>
+                  <td className="mono">—</td>
+                  <td className="mono">× {b.freshness_factor.toFixed(3)}</td>
+                </tr>
+                <tr>
+                  <td>
+                    Bouclier lissage ({expert.shield.load_7d}/{expert.shield.weekly_quota_max} cette
+                    semaine)
+                  </td>
+                  <td className="mono">charge ×{expert.shield.load_multiplier.toFixed(2)}</td>
+                  <td className="mono">× {b.smoothing_factor.toFixed(3)}</td>
+                </tr>
+                <tr>
+                  <td>Protection hiérarchique (niv. {expert.hierarchy_level})</td>
+                  <td className="mono">—</td>
+                  <td className="mono">× {b.hierarchy_factor.toFixed(3)}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-        ))}
+        </div>
+      </details>
+
+      {!expert.urgency_check.allowed && expert.urgency_check.reason ? (
+        <div className="alert alert-warn" style={{ marginBottom: 0 }}>
+          <strong>Restriction d&apos;urgence :</strong> {expert.urgency_check.reason}
+        </div>
+      ) : null}
+
+      <div className="row-between">
+        <small className="muted">
+          Charge 7j : {expert.shield.load_7d} / {expert.shield.weekly_quota_max} sollicitations
+        </small>
+        <div className="row">
+          {!isSolicitationSaved ? (
+            <button
+              type="button"
+              className="primary"
+              disabled={!expert.urgency_check.allowed}
+              onClick={() => onRequestContact(expert.user_id)}
+            >
+              Mettre en relation (enregistrer &amp; préparer message)
+            </button>
+          ) : (
+            <button type="button" onClick={onToggleContact}>
+              {isContactOpen ? "Masquer le message" : "Afficher le message enregistré ✓"}
+            </button>
+          )}
+        </div>
       </div>
-      <p style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
-        {expert.breakdown.formula_summary}
-      </p>
-      {expert.contact_href && (
-        <Button variant="primary" onClick={() => window.open(expert.contact_href!, '_blank')}>
-          Contacter
-        </Button>
-      )}
-    </Card>
-  )
+
+      {isContactOpen ? (
+        <ContactPanel
+          contact={expert.contact}
+          title={`Message contextualisé pour ${expert.full_name}`}
+        />
+      ) : null}
+    </article>
+  );
 }

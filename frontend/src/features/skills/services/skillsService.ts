@@ -1,17 +1,24 @@
 import { apiRequest } from '@/shared/services/apiClient'
-import type { UserSkillOut } from '@/shared/types/api'
+import type { Skill, UserProfile, UserSkill } from '@/shared/types/api'
 
-export function listMySkills(): Promise<UserSkillOut[]> {
-  return apiRequest<UserSkillOut[]>('/skills/me')
+export function listSkillCatalogue(): Promise<Skill[]> {
+  return apiRequest<Skill[]>('/skills')
 }
 
-export function claimSkill(skill_name: string, proficiency_level = 3): Promise<UserSkillOut> {
-  return apiRequest<UserSkillOut>('/skills/claim', {
+export function listMySkills(): Promise<UserSkill[]> {
+  return apiRequest<UserProfile>('/profile/me').then((p) => p.skills)
+}
+
+export function addSkill(skillId: string, proficiencyLevel = 3): Promise<UserSkill> {
+  return apiRequest<UserSkill>('/profile/skills', {
     method: 'POST',
-    body: { skill_name, proficiency_level },
+    body: { skill_id: skillId, proficiency_level: proficiencyLevel },
   })
 }
 
-export function actOnSkill(skillId: string, action: 'validate' | 'mask'): Promise<void> {
-  return apiRequest<void>(`/skills/${skillId}/action`, { method: 'POST', body: { action } })
+export function updateSkill(
+  userSkillId: string,
+  payload: { is_validated_by_user?: boolean; is_hidden_by_user?: boolean; proficiency_level?: number },
+): Promise<UserSkill> {
+  return apiRequest<UserSkill>(`/profile/skills/${userSkillId}`, { method: 'PATCH', body: payload })
 }

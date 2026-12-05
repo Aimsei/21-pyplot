@@ -1,66 +1,97 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Badge, Button, Card } from '@/shared/components/ui'
-import { useClaimSkill, useMySkills, useSkillAction } from '../hooks/useSkills'
-
-const STATUS_VARIANT: Record<string, 'warning' | 'success' | 'danger'> = {
-  pending: 'warning',
-  validated: 'success',
-  masked: 'danger',
-}
+import { useAddSkill, useMySkills, useSkillCatalogue, useUpdateSkill } from '../hooks/useSkills'
 
 export function SkillsPage() {
-  const { data: skills, isLoading } = useMySkills()
-  const claim = useClaimSkill()
-  const action = useSkillAction()
-  const [name, setName] = useState('')
+  const { data: catalogue, isLoading: loadingCatalogue } = useSkillCatalogue()
+  const { data: mySkills, isLoading } = useMySkills()
+  const add = useAddSkill()
+  const update = useUpdateSkill()
+  const [filter, setFilter] = useState('')
 
-  const submit = () => {
-    if (name.trim().length < 2) return
-    claim.mutate({ name: name.trim(), level: 3 }, { onSuccess: () => setName('') })
-  }
+  const filtered = useMemo(() => {
+    if (!catalogue) return []
+    const f = filter.trim().toLowerCase()
+    if (!f) return catalogue
+    return catalogue.filter(
+      (s) =>
+        s.name.toLowerCase().includes(f) ||
+        s.slug.toLowerCase().includes(f) ||
+        s.category.toLowerCase().includes(f),
+    )
+  }, [catalogue, filter])
+
+  const mySkillIds = new Set(mySkills?.map((us) => us.skill_id) ?? [])
 
   return (
     <div>
-      <h2>Mes compétences</h2>
+      <h2>Compétences</h2>
       <Card>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          <input
-            className="input"
-            placeholder="Nouvelle compétence..."
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && submit()}
-          />
-          <Button variant="primary" onClick={submit} disabled={claim.isPending}>
-            Ajouter
-          </Button>
-        </div>
+        <input
+          className="input"
+          placeholder="Rechercher une compétence dans le catalogue..."
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        />
       </Card>
-      {isLoading ? (
+      {loadingCatalogue || isLoading ? (
         <p>Chargement...</p>
       ) : (
         <div style={{ display: 'grid', gap: '0.5rem', marginTop: '1rem' }}>
-          {skills?.map((us) => (
-            <Card key={us.skill.id}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <strong>{us.skill.name}</strong>{' '}
-                  <Badge variant={STATUS_VARIANT[us.validation_status] ?? 'info'}>{us.validation_status}</Badge>{' '}
-                  <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
-                    Niveau {us.proficiency_level}/5
-                  </span>
-                </div>
-                {us.validation_status === 'pending' && (
-                  <div style={{ display: 'flex', gap: '0.25rem' }}>
-                    <Button onClick={() => action.mutate({ skillId: us.skill.id, action: 'validate' })}>
-                      Valider
-                    </Button>
-                    <Button onClick={() => action.mutate({ skillId: us.skill.id, action: 'mask' })}>Masquer</Button>
+          {filtered.map((s) => {
+            const mine = mySkills?.find((us) => us.skill_id === s.id)
+            return (
+              <Card key={s.id}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <strong>{s.name}</strong> <Badge variant="info">{s.category}</Badge>{' '}
+                    {mine && (
+                      <>
+                        <Badge variant={mine.is_validated_by_user ? 'success' : 'warning'}>
+                          {mine.is_validated_by_user ? 'Validée' : 'En attente'}
+                        </Badge>{' '}
+                        {mine.is_hidden_by_user && <Badge variant="danger">Masquée</Badge>}{' '}
+                        <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
+                          Niveau {mine.proficiency_level}/5
+                        </span>
+                      </>
+                    )}
                   </div>
-                )}
-              </div>
-            </Card>
-          ))}
+                  {!mine && (
+                    <Button
+                      variant="primary"
+                      onClick={() => add.mutate({ skillId: s.id, level: 3 })}
+                      disabled={add.isPending}
+                    >
+                      Ajouter
+                    </Button>
+                  )}
+                  {mine && !mine.is_validated_by_user && (
+                    <div style={{ display: 'flex', gap: '0.25rem' }}>
+                      <Button onClick={() => update.mutate({ userSkillId: mine.id, payload: { is_validated_by_user: true } })}>
+                        Valider
+                      </Button>
+                      <Button onClick={() => update.mutate({ userSkillId: mine.id, payload: { is_hidden_by_user: true } })}>
+                        Masquer
+                      </Button>
+                    </div>
+                  )}
+                  {mine && mine.is_validated_by_user && !mine.is_hidden_by_user && (
+                    <Button onClick={() => update.mutate({ userSkillId: mine.id, payload: { is_hidden_by_user: true } })}>
+                      Masquer
+                    </Button>
+                  )}
+                  {mine && mine.is_hidden_by_user && (
+                    <Button onClick={() => update.mutate({ userSkillId: mine.id, payload: { is_hidden_by_user: false } })}>
+                      Afficher
+                    </Button>
+                  )}
+                </div>
+              </Card>
+            )
+          })}
+          {filtered.length === 0 && <p>Aucune compétence trouvée.</p>}
+          {mySkillIds.size > 0 && <p style={{ fontSize: '0.8rem' }}>{mySkillIds.size} compétence(s) dans mon profil.</p>}
         </div>
       )}
     </div>

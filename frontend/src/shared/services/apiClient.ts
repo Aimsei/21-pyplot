@@ -86,3 +86,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (resp.status === 204) return undefined as T
   return (await resp.json()) as T
 }
+
+export function getErrorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message
+  return 'Une erreur inattendue est survenue.'
+}

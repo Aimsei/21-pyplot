@@ -1,26 +1,27 @@
+# Fichier .env — NE PAS COMMITTER (contient des secrets)
+# Copier depuis .env.example : cp .env.example .env
+.env
+
+# Environnements virtuels
+.venv/
+venv/
+
+# Build frontend
+frontend/node_modules/
+frontend/dist/
+
+# Exports air-gapped
+dist/
+
 # Python
 __pycache__/
 *.pyc
-.venv/
-.mypy_cache/
+*.pyo
 .pytest_cache/
+.mypy_cache/
 .ruff_cache/
-htmlcov/
-# Node
-node_modules/
-dist/
-coverage/
-# Environnement et secrets
-.env
-.env.*
-!.env.example
-*.pem
-*.key
-# Runtime monté (jamais commité)
-config/runtime/local/
-# Éditeurs / OS
-.vscode/*
-!.vscode/extensions.json
-!.vscode/settings.json
+
+# IDE
 .idea/
-.DS_Store
+.vscode/
+*.swp

@@ -1,0 +1,120 @@
+# ============================================================
+# Docker Compose — Lancement complet de l'architecture
+# ============================================================
+# Usage depuis la racine du projet :
+#   cp .env.example .env   # puis éditer .env
+#   docker compose up --build
+#
+# L'application sera accessible sur http://localhost:8080
+# ============================================================
+
+services:
+  # --- 1. Base de données PostgreSQL + pgvector + pg_trgm ---
+  db:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.db
+    image: expert-finder/db:latest
+    container_name: expert-finder-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-expert_finder}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-devpassword}
+      POSTGRES_DB: ${DB_NAME:-expert_finder}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-expert_finder}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # --- 2. Moteur d'embeddings local (modèle embarqué au build) ---
+  embeddings:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.embeddings
+      args:
+        EMBEDDING_MODEL: ${EMBEDDING_MODEL:-sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
+    image: expert-finder/embeddings:latest
+    container_name: expert-finder-embeddings
+    restart: unless-stopped
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import httpx; httpx.get('http://localhost:8080/health').raise_for_status()\""]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
+  # --- 3. Backend FastAPI (API + Workers) ---
+  backend:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.backend
+    image: expert-finder/backend:latest
+    container_name: expert-finder-backend
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-expert_finder}
+      DB_USER: ${DB_USER:-expert_finder}
+      DB_PASSWORD: ${DB_PASSWORD:-devpassword}
+      EMBEDDINGS_HOST: embeddings
+      EMBEDDINGS_PORT: 8080
+      RUNTIME_CONFIG_PATH: /etc/expert-finder/runtime.yaml
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      # Config runtime montée en lecture seule (couche 20% sur-mesure)
+      - ${RUNTIME_CONFIG_PATH:-./config/runtime/runtime.example.yaml}:/etc/expert-finder/runtime.yaml:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      embeddings:
+        condition: service_healthy
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import httpx; httpx.get('http://localhost:8000/api/v1/health').raise_for_status()\""]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  # --- 4. Frontend React + Nginx reverse proxy (point d'entrée unique) ---
+  frontend:
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.frontend
+    image: expert-finder/frontend:latest
+    container_name: expert-finder-frontend
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    volumes:
+      - ${RUNTIME_CONFIG_PATH:-./config/runtime/runtime.example.yaml}:/etc/expert-finder/runtime.yaml:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  db_data:
+    name: expert-finder-db-data
+
+networks:
+  internal:
+    name: expert-finder-internal
+    driver: bridge
+    internal: true   # isolé : pas d'accès Internet depuis les conteneurs

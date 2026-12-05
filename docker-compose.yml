@@ -118,4 +118,6 @@ networks:
   internal:
     name: expert-finder-internal
     driver: bridge
-    internal: true   # isolé : pas d'accès Internet depuis les conteneurs
+    # internal: true isole complètement (air-gapped prod).
+    # En dev local, mettre AIRGAPPED=false pour permettre l'accès navigateur → conteneur.
+    internal: ${AIRGAPPED:-false}

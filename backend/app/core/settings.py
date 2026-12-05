@@ -6,6 +6,8 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+
 
 class EnvSettings(BaseSettings):
     """Variables injectées par l'environnement ou Docker secrets (jamais de règles métier)."""
@@ -17,8 +19,8 @@ class EnvSettings(BaseSettings):
     )
     embeddings_service_url: str = "http://localhost:8001"
     embeddings_timeout_seconds: float = 15.0
-    build_config_path: Path = Path("../config/build/build.yaml")
-    runtime_config_path: Path = Path("../config/runtime/runtime.dev.yaml")
+    build_config_path: Path = _REPO_ROOT / "config" / "build" / "build.yaml"
+    runtime_config_path: Path = _REPO_ROOT / "config" / "runtime" / "runtime.dev.yaml"
     log_level: str = "INFO"
 
     # Secrets OIDC (uniquement si auth.mode == "oidc")

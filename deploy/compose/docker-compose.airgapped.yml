@@ -1,10 +1,16 @@
-# ============================================================
-# Compose AIR-GAPPED — réseau 100% interne, aucune exposition externe
-# Usage: docker compose -f base -f prod -f airgapped up -d --no-build
-# ============================================================
-networks:
-  internal:
-    internal: true
-    driver: bridge
-    enable_ipv6: false
-    attachable: false
+# Override strict Air-Gapped : images pré-chargées localement (pull_policy: never),
+# aucun accès sortant depuis le réseau interne.
+# Usage : docker compose -f deploy/compose/docker-compose.base.yml -f deploy/compose/docker-compose.prod.yml -f deploy/compose/docker-compose.airgapped.yml up -d --no-build
+
+services:
+  db:
+    pull_policy: never
+
+  embeddings:
+    pull_policy: never
+
+  backend:
+    pull_policy: never
+
+  frontend:
+    pull_policy: never

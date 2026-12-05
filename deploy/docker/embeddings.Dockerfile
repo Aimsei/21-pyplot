@@ -35,7 +35,9 @@ RUN pip install --upgrade pip \
          echo "Using zero-download hash_local embedding provider"; \
        else \
          echo "Unsupported embedding provider: ${PROVIDER}" >&2 && exit 1; \
-       fi \
+       fi
+
+RUN CACHE_DIR=$(python -c "import yaml; print(yaml.safe_load(open('/app/config/build.yaml'))['embedding']['cache_dir'])") \
     && python /app/prefetch_model.py \
     && useradd --create-home --shell /usr/sbin/nologin --uid 10001 appuser \
     && chown -R appuser:appuser /app "${CACHE_DIR}"

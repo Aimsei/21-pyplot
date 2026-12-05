@@ -6,7 +6,10 @@ import uuid
 from datetime import UTC, datetime
 
 from app.core.config_runtime import RuntimeConfig
-from app.modules.connectors.services import build_contextualized_contact, get_inbound_connectors_status
+from app.modules.connectors.services import (
+    build_contextualized_contact,
+    get_inbound_connectors_status,
+)
 from app.modules.skills_profile.models import Skill, UserSkill
 from app.modules.skills_profile.services import _to_user_skill_out
 

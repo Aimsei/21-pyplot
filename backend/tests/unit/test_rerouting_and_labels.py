@@ -7,7 +7,10 @@ from datetime import UTC, datetime, timedelta
 
 from app.core.config_runtime import RuntimeConfig
 from app.modules.initiatives.services import _status_label
-from app.modules.questions_rerouting.services import compute_rerouting_adjustments, format_validity_label
+from app.modules.questions_rerouting.services import (
+    compute_rerouting_adjustments,
+    format_validity_label,
+)
 from app.modules.search_matching.services import _acronym_boost
 
 
@@ -40,9 +43,9 @@ def test_rerouting_adjustments_below_threshold_ignored(runtime_config_dev: Runti
 
 def test_format_validity_label_cases() -> None:
     now = datetime.now(UTC)
-    assert format_validity_label(is_temporary=False, is_expired=False, expires_at=None, now=now) == (
-        "Référence figée"
-    )
+    assert format_validity_label(
+        is_temporary=False, is_expired=False, expires_at=None, now=now
+    ) == ("Référence figée")
     assert (
         format_validity_label(is_temporary=True, is_expired=True, expires_at=None, now=now)
         == "Temporaire — expirée"

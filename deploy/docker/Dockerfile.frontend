@@ -1,0 +1,27 @@
+# ============================================================
+# Dockerfile Frontend — Build React + Nginx reverse proxy
+# ============================================================
+# Build: docker build -f deploy/docker/Dockerfile.frontend -t expert-finder/frontend:latest .
+# ============================================================
+
+FROM node:20-alpine AS builder
+
+WORKDIR /build
+COPY frontend/package.json frontend/tsconfig.json frontend/vite.config.ts frontend/index.html ./
+COPY frontend/src ./src
+
+RUN npm ci && npm run build
+
+# --- Image finale Nginx ---
+FROM nginx:1.25-alpine AS runtime
+
+COPY --from=builder /build/dist /usr/share/nginx/html
+COPY deploy/proxy/nginx.conf /etc/nginx/conf.d/default.conf
+
+RUN mkdir -p /etc/expert-finder
+VOLUME ["/etc/expert-finder"]
+
+EXPOSE 80
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+    CMD wget -q -O - http://localhost/health || exit 1

@@ -1,0 +1,47 @@
+# ============================================================
+# Dockerfile Embeddings — Service local de vectorisation
+# ============================================================
+# Build: docker build -f deploy/docker/Dockerfile.embeddings -t expert-finder/embeddings:latest .
+# Le modèle est téléchargé UNIQUEMENT pendant le build (air-gapped ensuite).
+# ============================================================
+
+FROM python:3.11-slim AS builder
+
+WORKDIR /build
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc g++ curl \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN pip install --no-cache-dir \
+    fastapi>=0.110.0 \
+    uvicorn[standard]>=0.29.0 \
+    sentence-transformers>=2.6.0 \
+    torch --index-url https://download.pytorch.org/whl/cpu
+
+# Téléchargement du modèle PENDANT LE BUILD (pas au runtime)
+ARG EMBEDDING_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('${EMBEDDING_MODEL}')"
+
+# --- Image finale ---
+FROM python:3.11-slim AS runtime
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpq5 libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
+COPY --from=builder /root/.cache /root/.cache
+COPY deploy/docker/embeddings_service.py /app/main.py
+
+ENV PYTHONPATH=/app
+ENV MODEL_CACHE=/root/.cache
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=5 \
+    CMD python -c "import httpx; httpx.get('http://localhost:8080/health').raise_for_status()"
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8080"]

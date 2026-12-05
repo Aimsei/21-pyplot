@@ -1,0 +1,50 @@
+# ============================================================
+# Dockerfile Backend — Image Python FastAPI + Workers
+# ============================================================
+# Build: docker build -f deploy/docker/Dockerfile.backend -t expert-finder/backend:latest .
+# ============================================================
+
+FROM python:3.11-slim AS builder
+
+WORKDIR /build
+
+# Dépendances de build
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY backend/pyproject.toml backend/pytest.ini ./
+COPY backend/app ./app
+
+RUN pip install --no-cache-dir --prefix=/install .
+
+# --- Image finale ---
+FROM python:3.11-slim AS runtime
+
+WORKDIR /app
+
+# Libpq runtime uniquement
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpq5 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /install /usr/local
+COPY backend/app ./app
+
+# Utilisateur non-root
+RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
+USER appuser
+
+# Config runtime montée en lecture seule ici
+RUN mkdir -p /etc/expert-finder
+VOLUME ["/etc/expert-finder"]
+
+ENV PYTHONPATH=/app
+ENV RUNTIME_CONFIG_PATH=/etc/expert-finder/runtime.yaml
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "import httpx; httpx.get('http://localhost:8000/api/v1/health').raise_for_status()"
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

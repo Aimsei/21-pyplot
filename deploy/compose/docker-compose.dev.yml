@@ -1,0 +1,73 @@
+# ============================================================
+# Docker Compose — Environnement de développement local
+# ============================================================
+# Usage: docker compose -f deploy/compose/docker-compose.dev.yml up
+# ============================================================
+
+services:
+  db:
+    image: expert-finder/db:latest
+    environment:
+      POSTGRES_USER: expert_finder
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-devpassword}
+      POSTGRES_DB: expert_finder
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U expert_finder"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  embeddings:
+    image: expert-finder/embeddings:latest
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import httpx; httpx.get('http://localhost:8080/health').raise_for_status()\""]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  backend:
+    image: expert-finder/backend:latest
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: expert_finder
+      DB_USER: expert_finder
+      DB_PASSWORD: ${DB_PASSWORD:-devpassword}
+      EMBEDDINGS_HOST: embeddings
+      EMBEDDINGS_PORT: 8080
+      RUNTIME_CONFIG_PATH: /etc/expert-finder/runtime.yaml
+    volumes:
+      - ../config/runtime/runtime.example.yaml:/etc/expert-finder/runtime.yaml:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      embeddings:
+        condition: service_healthy
+    networks:
+      - internal
+
+  frontend:
+    image: expert-finder/frontend:latest
+    ports:
+      - "8080:80"
+    volumes:
+      - ../config/runtime/runtime.example.yaml:/etc/expert-finder/runtime.yaml:ro
+    depends_on:
+      - backend
+    networks:
+      - internal
+
+volumes:
+  db_data:
+
+networks:
+  internal:
+    driver: bridge
+    internal: true

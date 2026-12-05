@@ -1,0 +1,63 @@
+# ============================================================
+# Docker Compose — Mode Air-Gapped (réseau déconnecté)
+# ============================================================
+# Usage: après transfert de l'archive air-gapped sur le serveur client:
+#   docker load -i expert-finder-airgapped.tar
+#   docker compose -f deploy/compose/docker-compose.airgapped.yml up -d
+# ============================================================
+
+services:
+  db:
+    image: expert-finder/db:latest
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks:
+      - internal
+
+  embeddings:
+    image: expert-finder/embeddings:latest
+    restart: unless-stopped
+    networks:
+      - internal
+
+  backend:
+    image: expert-finder/backend:latest
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      EMBEDDINGS_HOST: embeddings
+      RUNTIME_CONFIG_PATH: /etc/expert-finder/runtime.yaml
+    volumes:
+      - /opt/expert-finder/config:/etc/expert-finder:ro
+    depends_on:
+      - db
+      - embeddings
+    networks:
+      - internal
+
+  frontend:
+    image: expert-finder/frontend:latest
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /opt/expert-finder/config:/etc/expert-finder:ro
+    depends_on:
+      - backend
+    networks:
+      - internal
+
+volumes:
+  db_data:
+
+networks:
+  internal:
+    driver: bridge
+    internal: true

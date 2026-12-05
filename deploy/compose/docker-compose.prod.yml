@@ -1,0 +1,76 @@
+# ============================================================
+# Docker Compose — Production On-Premise (client)
+# ============================================================
+# Usage: docker compose -f deploy/compose/docker-compose.prod.yml up -d
+# La config runtime est montée depuis un dossier externe au dépôt.
+# ============================================================
+
+services:
+  db:
+    image: expert-finder/db:latest
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME:-expert_finder}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 10s
+      retries: 5
+
+  embeddings:
+    image: expert-finder/embeddings:latest
+    restart: unless-stopped
+    networks:
+      - internal
+    deploy:
+      resources:
+        limits:
+          cpus: '${EMBEDDINGS_CPU:-2}'
+          memory: ${EMBEDDINGS_MEM:-4G}
+
+  backend:
+    image: expert-finder/backend:latest
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_NAME: ${DB_NAME:-expert_finder}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      EMBEDDINGS_HOST: embeddings
+      RUNTIME_CONFIG_PATH: /etc/expert-finder/runtime.yaml
+    volumes:
+      - ${RUNTIME_CONFIG_DIR:-/etc/expert-finder}:/etc/expert-finder:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      embeddings:
+        condition: service_healthy
+    networks:
+      - internal
+
+  frontend:
+    image: expert-finder/frontend:latest
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ${RUNTIME_CONFIG_DIR:-/etc/expert-finder}:/etc/expert-finder:ro
+      - ${TLS_CERT_DIR:-/etc/ssl/certs}:/etc/ssl/certs:ro
+    depends_on:
+      - backend
+    networks:
+      - internal
+
+volumes:
+  db_data:
+
+networks:
+  internal:
+    driver: bridge
+    internal: true

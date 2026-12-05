@@ -1,43 +1,36 @@
-# Objectifs d'implémentation de l'architecture
+# Objectifs d'implémentation — branche test-merge (fusion main + infra test-merge)
 
-## Phase 1 : Fondations (Structure + Config) ✅
-- [x] Structure du monorepo créée
-- [x] config/build + config/runtime avec schémas
-- [x] backend/app/core (config, logs, sécurité)
-- [x] backend/app/db (connexion, migrations, 12 modèles)
+## ✅ Jalon 1 : Fondation DB (commit 576f1c1)
+- Migration 0001 complète (16 tables, triggers ACL, index HNSW/GIN)
+- Seed démo 18 profils / 13 initiatives / 9 questions / 2 reroutings
 
-## Phase 2 : Modules Backend Core ✅
-- [x] auth_acl (SSO, pre-filtering ACL, matrice urgences)
-- [x] identity_org (utilisateurs, départements, managers, passation)
-- [x] skills_profile (compétences, validation, masquage)
+## ✅ Jalon 2 : Backend complet (commit a6e8754)
+- 10 modules métier portés depuis main
+- Routeurs manager.py + profile.py (39 endpoints /api/v1)
+- main.py hybride : APScheduler + pool DB test-merge, modules main
+- 29 tests unitaires OK
 
-## Phase 3 : Modules Backend Métier ✅
-- [x] questions_rerouting (questions, rerouting, comptes-rendus)
-- [x] shield_fairness (bouclier, lissage, mode Focus)
-- [x] initiatives (projets, idées, doublons, paternité)
-- [x] search_matching (moteur hybride, scoring boîte blanche)
+## ✅ Jalon 3 : Frontend 6 features (commit ef6f152)
+- manager_workspace, profile_shield, rerouting_feedback ajoutées
+- ask_routing, initiatives, admin_config enrichis, skills réécrit
+- Architecture TanStack Query + react-router conservée
+- 8 tests frontend, tsc strict clean, build OK
 
-## Phase 4 : Modules Backend Support ✅
-- [x] embeddings_client (client air-gapped, file async)
-- [x] connectors (LDAP/SIRH/Jira/GitLab, Teams/Slack/Email)
-- [x] compliance_jobs (purge RGPD, expirations, graphe Phase 3)
-- [x] api (6 routeurs HTTP FastAPI)
+## ✅ Jalon 4 : Docs + coverage (commit 1d06e53)
+- README opérationnel + docs référence
+- 41 tests backend, coverage >60% (gate CI OK)
 
-## Phase 5 : Tests Backend ✅
-- [x] tests isolation ACL (5 tests non-fuite restricted)
-- [x] tests déterministes du scoring (5 tests)
-- [x] tests core (sécurité, config)
+## ✅ Jalon 5 : Cohérence questions (commit 3985cb9)
+- Page Questions alignée API main (vote/resolve/reroute/sollicitations)
 
-## Phase 6 : Frontend React ✅
-- [x] app/ (routing, AuthContext, ConfigContext)
-- [x] shared/ (apiClient, styles)
-- [x] 6 features (ask_routing, rerouting_feedback, initiatives, profile_shield, manager_workspace, admin_config)
+## ✅ Jalon 6 : Déploiement (commit b13bed9)
+- Dockerfiles, compose, nginx, scripts, .env alignés sur main
+- make validate-config OK
 
-## Phase 7 : Déploiement & Ops ✅
-- [x] deploy/docker (4 Dockerfiles: db, embeddings, backend, frontend)
-- [x] deploy/compose (dev, prod, air-gapped)
-- [x] deploy/proxy (nginx reverse proxy)
-- [x] scripts/ (audit_config.sh, export_airgapped.sh)
-- [x] docs/ (architecture, déploiement, sécurité)
+## ✅ Vérification finale
+- make check : ruff + mypy strict + eslint + tsc + 41+8 tests = ALL GREEN
+- App démarre : 39 endpoints /api/v1 exposés
 
-## Statut final : IMPLÉMENTATION COMPLÈTE ✅
+## Conservé de test-merge
+CI GitHub Actions (5 jobs), gitleaks, coverage gate 60%,
+TanStack Query, APScheduler, pool DB, .agents/skills/

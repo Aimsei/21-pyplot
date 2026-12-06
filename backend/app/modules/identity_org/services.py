@@ -514,7 +514,12 @@ async def build_handover_kit(
         else:
             init_map[init.id].roles.append(role)
 
-    questions = await repositories.get_referent_questions_for_user(session, target.id)
+    questions = await repositories.get_referent_questions_for_user(
+        session,
+        target.id,
+        viewer_id=viewer.id,
+        viewer_group_ids=viewer.group_ids,
+    )
     q_items = [
         HandoverQuestionItem(
             id=q.id,

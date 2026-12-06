@@ -40,6 +40,14 @@ export function AskPage({ onOpenFeedback }: AskPageProps) {
         defaultTempDays={s.config.default_temporary_question_ttl_days}
         includeExpired={s.includeExpired}
         onIncludeExpiredChange={s.setIncludeExpired}
+        visibility={s.visibility}
+        onVisibilityChange={s.setVisibility}
+        restrictedAllowed={s.config.allowed_visibility_levels.includes("restricted")}
+        securityGroups={s.securityGroups}
+        allowedGroupIds={s.allowedGroupIds}
+        onToggleAllowedGroupId={s.toggleAllowedGroupId}
+        isPrivateEphemeral={s.isPrivateEphemeral}
+        onIsPrivateEphemeralChange={s.setIsPrivateEphemeral}
         departments={s.departments}
         jobDescriptions={s.jobDescriptions}
         loading={s.loading}

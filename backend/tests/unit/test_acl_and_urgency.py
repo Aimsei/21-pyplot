@@ -12,8 +12,10 @@ from app.core.config_runtime import RuntimeConfig
 from app.modules.auth_acl.services import (
     check_urgency_permission,
     initiative_access_level,
+    question_is_visible,
     sql_private_initiative_filter,
     sql_public_initiative_filter,
+    sql_visible_question_filter,
 )
 
 BACKEND_APP = Path(__file__).resolve().parents[2] / "app"
@@ -154,3 +156,122 @@ def test_urgency_matrix_requires_reason_for_critical(runtime_config_dev: Runtime
         require_reason_check=True,
     )
     assert allowed.allowed is True
+
+
+def test_question_acl_visibility_and_sql_filter() -> None:
+    author_id = uuid.uuid4()
+    referent_id = uuid.uuid4()
+    other_id = uuid.uuid4()
+    g_helios = uuid.uuid4()
+    g_all = uuid.uuid4()
+
+    # Question publique standard : visible par tous
+    assert (
+        question_is_visible(
+            other_id,
+            [],
+            visibility="public",
+            allowed_group_ids=[],
+            is_private_ephemeral=False,
+            author_id=author_id,
+            final_referent_id=referent_id,
+        )
+        is True
+    )
+
+    # Question publique éphémère privée : uniquement auteur et référent final
+    assert (
+        question_is_visible(
+            author_id,
+            [],
+            visibility="public",
+            allowed_group_ids=[],
+            is_private_ephemeral=True,
+            author_id=author_id,
+            final_referent_id=referent_id,
+        )
+        is True
+    )
+    assert (
+        question_is_visible(
+            referent_id,
+            [],
+            visibility="public",
+            allowed_group_ids=[],
+            is_private_ephemeral=True,
+            author_id=author_id,
+            final_referent_id=referent_id,
+        )
+        is True
+    )
+    assert (
+        question_is_visible(
+            other_id,
+            [g_all, g_helios],
+            visibility="public",
+            allowed_group_ids=[],
+            is_private_ephemeral=True,
+            author_id=author_id,
+            final_referent_id=referent_id,
+        )
+        is False
+    )
+
+    # Question restreinte : même l'auteur perd l'accès si son habilitation est révoquée
+    assert (
+        question_is_visible(
+            author_id,
+            [g_all],
+            visibility="restricted",
+            allowed_group_ids=[g_helios],
+            is_private_ephemeral=False,
+            author_id=author_id,
+            final_referent_id=referent_id,
+        )
+        is False
+    )
+    assert (
+        question_is_visible(
+            other_id,
+            [g_all, g_helios],
+            visibility="restricted",
+            allowed_group_ids=[g_helios],
+            is_private_ephemeral=False,
+            author_id=author_id,
+            final_referent_id=referent_id,
+        )
+        is True
+    )
+    # Visibilité inconnue -> fail-closed
+    assert (
+        question_is_visible(
+            author_id,
+            [g_helios],
+            visibility="unknown",
+            allowed_group_ids=[g_helios],
+            is_private_ephemeral=False,
+            author_id=author_id,
+            final_referent_id=referent_id,
+        )
+        is False
+    )
+
+    # Prédicat SQL sans groupe : uniquement public
+    sql_no_grp = str(
+        sql_visible_question_filter(other_id, [], for_similarity_search=True).compile(
+            dialect=postgresql.dialect(), compile_kwargs={"literal_binds": True}
+        )
+    )
+    assert "restricted" not in sql_no_grp
+    assert "is_private_ephemeral IS false" in sql_no_grp
+    assert "author_id" not in sql_no_grp
+
+    # Prédicat SQL avec groupe (hors recherche similarité) : overlap && + auteur/référent
+    sql_with_grp = str(
+        sql_visible_question_filter(other_id, [g_helios], for_similarity_search=False).compile(
+            dialect=postgresql.dialect()
+        )
+    )
+    assert "&&" in sql_with_grp
+    assert "author_id" in sql_with_grp
+    assert "final_referent_id" in sql_with_grp

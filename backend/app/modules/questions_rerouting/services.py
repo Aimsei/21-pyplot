@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config_runtime import RuntimeConfig
 from app.core.errors import AppError, ForbiddenError, NotFoundError
 from app.modules.auth_acl.schemas import AuthenticatedUser
-from app.modules.auth_acl.services import check_urgency_permission
+from app.modules.auth_acl.services import check_urgency_permission, question_is_visible
 from app.modules.connectors.services import build_contextualized_contact
 from app.modules.embeddings_client.services import EmbeddingsPort
 from app.modules.identity_org.models import User
@@ -23,6 +23,7 @@ from app.modules.questions_rerouting.schemas import (
     QuestionOut,
     QuestionResolveIn,
     QuestionStatus,
+    QuestionVisibility,
     RerouteCreateIn,
     RerouteStepOut,
 )
@@ -88,6 +89,26 @@ def format_validity_label(
     return "Temporaire"
 
 
+def _assert_question_readable(viewer: AuthenticatedUser, question: Question) -> None:
+    """Vérifie la visibilité ACL d'une question ; renvoie 404 strict anti-fuite sinon."""
+    if not question_is_visible(
+        viewer.id,
+        viewer.group_ids,
+        visibility=question.visibility,
+        allowed_group_ids=question.allowed_group_ids,
+        is_private_ephemeral=question.is_private_ephemeral,
+        author_id=question.author_id,
+        final_referent_id=question.final_referent_id,
+    ):
+        raise NotFoundError("Question introuvable.")
+
+
+def _group_codes_for_question(question: Question, group_map: dict[uuid.UUID, str]) -> list[str]:
+    if question.visibility != "restricted":
+        return []
+    return [group_map[gid] for gid in question.allowed_group_ids if gid in group_map]
+
+
 async def create_question_with_solicitation(
     session: AsyncSession,
     embeddings: EmbeddingsPort,
@@ -95,13 +116,42 @@ async def create_question_with_solicitation(
     current_user: AuthenticatedUser,
     payload: QuestionCreateIn,
 ) -> QuestionDetailOut:
-    """Enregistre une question + sa sollicitation initiale (après contrôle d'urgence)."""
+    """Enregistre une question + sa sollicitation initiale (après contrôle ACL et d'urgence)."""
     target = await session.get(User, payload.target_user_id)
     if target is None or not target.is_active:
         raise NotFoundError("Expert cible introuvable.")
 
     if payload.channel not in runtime_config.connectors.messaging.enabled_channels:
         raise AppError(f"Canal de messagerie non activé : {payload.channel}")
+
+    allowed_gids = list(dict.fromkeys(payload.allowed_group_ids))
+    if payload.visibility == "restricted":
+        if "restricted" not in runtime_config.organization.allowed_visibility_levels:
+            raise AppError(
+                "Le niveau de visibilité « restricted » n'est pas autorisé par runtime.yaml."
+            )
+        if not allowed_gids:
+            raise AppError(
+                "Au moins un groupe d'habilitation est obligatoire pour une question restreinte."
+            )
+        existing_gids = await repositories.fetch_existing_group_ids(session, allowed_gids)
+        if existing_gids != set(allowed_gids):
+            raise AppError("Un ou plusieurs groupes d'habilitation sont introuvables.")
+        if not current_user.is_admin and not (set(allowed_gids) <= set(current_user.group_ids)):
+            raise ForbiddenError(
+                "Vous ne pouvez associer que des groupes d'habilitation auxquels vous appartenez."
+            )
+        if not (set(allowed_gids) & set(current_user.group_ids)):
+            raise ForbiddenError(
+                "Vous devez appartenir à au moins un groupe autorisé pour poser une question restreinte."
+            )
+        target_gids = await repositories.fetch_user_group_ids(session, target.id)
+        if not (set(allowed_gids) & target_gids):
+            raise ForbiddenError(
+                "L'expert cible n'est pas habilité pour les groupes de confidentialité sélectionnés."
+            )
+    else:
+        allowed_gids = []
 
     urg_check = check_urgency_permission(
         runtime_config,
@@ -141,6 +191,9 @@ async def create_question_with_solicitation(
         is_temporary=payload.is_temporary,
         expires_at=expires_at,
         is_expired=False,
+        visibility=payload.visibility,
+        allowed_group_ids=allowed_gids,
+        is_private_ephemeral=payload.is_private_ephemeral,
     )
     session.add(question)
     await session.flush()
@@ -184,11 +237,14 @@ async def list_questions(
     rows = await repositories.list_questions(
         session,
         current_user.id,
+        viewer_group_ids=current_user.group_ids,
         mine=mine,
         targeted_to_me=targeted_to_me,
         status=status,
         include_expired=include_expired,
     )
+    has_restricted = any(r[0].visibility == "restricted" for r in rows)
+    gmap = await repositories.fetch_group_code_map(session) if has_restricted else {}
     now = datetime.now(UTC)
     return [
         QuestionOut(
@@ -209,6 +265,9 @@ async def list_questions(
             is_temporary=q.is_temporary,
             expires_at=q.expires_at,
             is_expired=q.is_expired or (q.expires_at is not None and q.expires_at <= now),
+            visibility=cast(QuestionVisibility, q.visibility),
+            allowed_group_codes=_group_codes_for_question(q, gmap),
+            is_private_ephemeral=q.is_private_ephemeral,
             usefulness_score=q.usefulness_score,
             my_vote=my_vote,
             reroute_count=rcount,
@@ -229,6 +288,8 @@ async def get_question_detail(
     if row is None:
         raise NotFoundError("Question introuvable.")
     q, author_name, dept_name, init_name, final_name, final_email, my_vote = row
+    _assert_question_readable(current_user, q)
+    gmap = await repositories.fetch_group_code_map(session) if q.visibility == "restricted" else {}
     reroute_rows = await repositories.fetch_reroutes(session, question_id)
     reroutes = [
         RerouteStepOut(
@@ -272,6 +333,9 @@ async def get_question_detail(
         is_temporary=q.is_temporary,
         expires_at=q.expires_at,
         is_expired=q.is_expired or (q.expires_at is not None and q.expires_at <= now),
+        visibility=cast(QuestionVisibility, q.visibility),
+        allowed_group_codes=_group_codes_for_question(q, gmap),
+        is_private_ephemeral=q.is_private_ephemeral,
         usefulness_score=q.usefulness_score,
         my_vote=my_vote,
         reroute_count=len(reroutes),
@@ -293,6 +357,7 @@ async def vote_question(
     question = await session.get(Question, question_id)
     if question is None:
         raise NotFoundError("Question introuvable.")
+    _assert_question_readable(current_user, question)
 
     existing = await session.get(QuestionVote, (question_id, current_user.id))
     if existing is None:
@@ -319,6 +384,7 @@ async def resolve_question(
     question = await session.get(Question, question_id)
     if question is None:
         raise NotFoundError("Question introuvable.")
+    _assert_question_readable(current_user, question)
     if question.author_id != current_user.id:
         raise ForbiddenError(
             "Seul le demandeur initial peut renseigner le statut et le compte-rendu de résolution."
@@ -358,6 +424,7 @@ async def reroute_question(
     question = await session.get(Question, question_id)
     if question is None:
         raise NotFoundError("Question introuvable.")
+    _assert_question_readable(current_user, question)
 
     can_reroute = (
         current_user.id in (question.author_id, question.final_referent_id)
@@ -371,6 +438,13 @@ async def reroute_question(
     new_target = await session.get(User, payload.to_user_id)
     if new_target is None or not new_target.is_active:
         raise NotFoundError("Nouveau référent introuvable.")
+
+    if question.visibility == "restricted":
+        new_target_groups = await repositories.fetch_user_group_ids(session, new_target.id)
+        if not (set(question.allowed_group_ids) & new_target_groups):
+            raise ForbiddenError(
+                "Le nouveau référent n'est pas habilité pour recevoir cette question restreinte."
+            )
 
     from_uid = question.final_referent_id or current_user.id
     if from_uid == new_target.id:

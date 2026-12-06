@@ -28,6 +28,7 @@ from app.modules.auth_acl.schemas import (
     UrgencyCheckResult,
 )
 from app.modules.initiatives.models import Initiative
+from app.modules.questions_rerouting.models import Question
 
 _DEMO_HINTS: dict[str, str] = {
     "claire.dubois@demo.local": "Salariée non habilitée (test isolation ACL)",
@@ -106,6 +107,64 @@ def has_pg_uuid_overlap_param(viewer_group_ids: Sequence[uuid.UUID]) -> tuple[st
     """Aide typée pour requêtes SQL explicites `allowed_group_ids && CAST(:gids AS uuid[])`."""
     _ = PG_UUID
     return "allowed_group_ids && CAST(:viewer_group_ids AS uuid[])", list(viewer_group_ids)
+
+
+def question_is_visible(
+    viewer_id: uuid.UUID,
+    viewer_group_ids: Iterable[uuid.UUID],
+    *,
+    visibility: str,
+    allowed_group_ids: Iterable[uuid.UUID],
+    is_private_ephemeral: bool,
+    author_id: uuid.UUID | None,
+    final_referent_id: uuid.UUID | None,
+) -> bool:
+    """Vérifie l'accès effectif à une question (ACL de groupe + confidentialité éphémère)."""
+    if visibility == "restricted":
+        viewer_set = set(viewer_group_ids)
+        allowed_set = set(allowed_group_ids)
+        if not (viewer_set and allowed_set and (viewer_set & allowed_set)):
+            return False
+    elif visibility != "public":
+        return False
+
+    if is_private_ephemeral:
+        return viewer_id in (author_id, final_referent_id)
+    return True
+
+
+def sql_visible_question_filter(
+    viewer_id: uuid.UUID,
+    viewer_group_ids: Sequence[uuid.UUID],
+    *,
+    for_similarity_search: bool = False,
+) -> ColumnElement[bool]:
+    """Prédicat SQL strict de pre-filtering ACL sur `questions`.
+
+    En mode `for_similarity_search=True`, toute question `is_private_ephemeral=True`
+    est systématiquement exclue (jamais retournée ni injectée dans `B_rerouting`).
+    """
+    if viewer_group_ids:
+        group_array = literal(list(viewer_group_ids), type_=Question.allowed_group_ids.type)
+        vis_pred: ColumnElement[bool] = or_(
+            Question.visibility == "public",
+            and_(
+                Question.visibility == "restricted",
+                Question.allowed_group_ids.op("&&")(group_array),
+            ),
+        )
+    else:
+        vis_pred = Question.visibility == "public"
+
+    if for_similarity_search:
+        priv_pred: ColumnElement[bool] = Question.is_private_ephemeral.is_(False)
+    else:
+        priv_pred = or_(
+            Question.is_private_ephemeral.is_(False),
+            Question.author_id == viewer_id,
+            Question.final_referent_id == viewer_id,
+        )
+    return and_(vis_pred, priv_pred)
 
 
 def check_urgency_permission(

@@ -1,5 +1,11 @@
 import { urgencyLabel } from "../../../shared/services/formatters";
-import type { Department, JobDescription, UrgencyLevel } from "../../../shared/types/api";
+import type {
+  Department,
+  JobDescription,
+  QuestionVisibility,
+  SecurityGroup,
+  UrgencyLevel,
+} from "../../../shared/types/api";
 
 interface SearchBarProps {
   query: string;
@@ -20,6 +26,14 @@ interface SearchBarProps {
   defaultTempDays: number;
   includeExpired: boolean;
   onIncludeExpiredChange: (val: boolean) => void;
+  visibility: QuestionVisibility;
+  onVisibilityChange: (val: QuestionVisibility) => void;
+  restrictedAllowed: boolean;
+  securityGroups: SecurityGroup[];
+  allowedGroupIds: string[];
+  onToggleAllowedGroupId: (gid: string) => void;
+  isPrivateEphemeral: boolean;
+  onIsPrivateEphemeralChange: (val: boolean) => void;
   departments: Department[];
   jobDescriptions: JobDescription[];
   loading: boolean;
@@ -52,6 +66,14 @@ export function SearchBar({
   defaultTempDays,
   includeExpired,
   onIncludeExpiredChange,
+  visibility,
+  onVisibilityChange,
+  restrictedAllowed,
+  securityGroups,
+  allowedGroupIds,
+  onToggleAllowedGroupId,
+  isPrivateEphemeral,
+  onIsPrivateEphemeralChange,
   departments,
   jobDescriptions,
   loading,
@@ -130,10 +152,46 @@ export function SearchBar({
             />
           </label>
         ) : null}
+
+        {restrictedAllowed ? (
+          <label className="field">
+            <span>Confidentialité de la question enregistrée</span>
+            <select
+              value={visibility}
+              onChange={(e) => onVisibilityChange(e.target.value as QuestionVisibility)}
+            >
+              <option value="public">Publique (aide les collègues)</option>
+              <option value="restricted" disabled={securityGroups.length === 0}>
+                Restreinte à mes groupes habilités
+              </option>
+            </select>
+          </label>
+        ) : null}
       </div>
 
+      {restrictedAllowed && visibility === "restricted" ? (
+        <div className="card-muted stack" style={{ padding: "0.6rem 0.8rem" }}>
+          <small>
+            <strong>Groupes autorisés (obligatoire)</strong> — seuls les collègues membres d&apos;au
+            moins un de ces groupes pourront voir ou recevoir la question :
+          </small>
+          <div className="row" style={{ flexWrap: "wrap", gap: "0.75rem" }}>
+            {securityGroups.map((g) => (
+              <label key={g.id} className="inline-check">
+                <input
+                  type="checkbox"
+                  checked={allowedGroupIds.includes(g.id)}
+                  onChange={() => onToggleAllowedGroupId(g.id)}
+                />
+                <span className="mono">{g.code}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       <div className="row-between">
-        <div className="row">
+        <div className="row" style={{ flexWrap: "wrap" }}>
           <label className="inline-check">
             <input
               type="checkbox"
@@ -141,6 +199,14 @@ export function SearchBar({
               onChange={(e) => onIsTemporaryChange(e.target.checked)}
             />
             <span>Question temporaire (expiration {defaultTempDays} j)</span>
+          </label>
+          <label className="inline-check">
+            <input
+              type="checkbox"
+              checked={isPrivateEphemeral}
+              onChange={(e) => onIsPrivateEphemeralChange(e.target.checked)}
+            />
+            <span>Éphémère privée (non indexée dans les questions similaires)</span>
           </label>
           <label className="inline-check">
             <input

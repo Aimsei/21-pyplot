@@ -16,9 +16,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config_runtime import MessagingChannel, RuntimeConfig, UrgencyLevel, UserRole
 from app.core.errors import AppError, ForbiddenError, NotFoundError
 from app.modules.auth_acl.schemas import AuthenticatedUser
-from app.modules.auth_acl.services import check_urgency_permission
+from app.modules.auth_acl.services import check_urgency_permission, question_is_visible
 from app.modules.connectors.services import build_contextualized_contact
 from app.modules.identity_org.models import Department, User
+from app.modules.questions_rerouting.models import Question
+from app.modules.questions_rerouting.repositories import fetch_user_group_ids
 from app.modules.shield_fairness import repositories
 from app.modules.shield_fairness.models import Solicitation
 from app.modules.shield_fairness.schemas import (
@@ -162,6 +164,25 @@ async def create_direct_solicitation(
     if not urg_check.allowed:
         raise ForbiddenError(urg_check.reason or "Niveau d'urgence non autorisé.")
 
+    if payload.question_id is not None:
+        linked_q = await session.get(Question, payload.question_id)
+        if linked_q is None or not question_is_visible(
+            current_user.id,
+            current_user.group_ids,
+            visibility=linked_q.visibility,
+            allowed_group_ids=linked_q.allowed_group_ids,
+            is_private_ephemeral=linked_q.is_private_ephemeral,
+            author_id=linked_q.author_id,
+            final_referent_id=linked_q.final_referent_id,
+        ):
+            raise NotFoundError("Question associée introuvable.")
+        if linked_q.visibility == "restricted":
+            target_gids = await fetch_user_group_ids(session, target.id)
+            if not (set(linked_q.allowed_group_ids) & target_gids):
+                raise ForbiddenError(
+                    "L'expert cible n'est pas habilité pour cette question restreinte."
+                )
+
     sol = Solicitation(
         question_id=payload.question_id,
         requester_id=current_user.id,
@@ -213,16 +234,35 @@ async def list_my_solicitations(
     out: list[SolicitationOut] = []
     for sol, question, req_name, tgt_name, req_dept_name, tgt_dept_name in rows:
         direction = "sent" if sol.requester_id == current_user.id else "received"
+        q_visible = question is not None and question_is_visible(
+            current_user.id,
+            current_user.group_ids,
+            visibility=question.visibility,
+            allowed_group_ids=question.allowed_group_ids,
+            is_private_ephemeral=question.is_private_ephemeral,
+            author_id=question.author_id,
+            final_referent_id=question.final_referent_id,
+        )
         out.append(
             SolicitationOut(
                 id=sol.id,
-                question_id=sol.question_id,
-                question_text=question.question_text if question else None,
-                question_status=question.status if question else None,
-                resolution_notes=question.resolution_notes if question else None,
-                resolution_links=list(question.resolution_links) if question else [],
+                question_id=sol.question_id if q_visible else None,
+                question_text=(
+                    question.question_text
+                    if (question is not None and q_visible)
+                    else ("[Contenu masqué — accès restreint]" if question is not None else None)
+                ),
+                question_status=question.status if (question is not None and q_visible) else None,
+                resolution_notes=(
+                    question.resolution_notes if (question is not None and q_visible) else None
+                ),
+                resolution_links=(
+                    list(question.resolution_links) if (question is not None and q_visible) else []
+                ),
                 resolution_attachment_ref=(
-                    question.resolution_attachment_ref if question else None
+                    question.resolution_attachment_ref
+                    if (question is not None and q_visible)
+                    else None
                 ),
                 requester_id=sol.requester_id,
                 requester_name=req_name,

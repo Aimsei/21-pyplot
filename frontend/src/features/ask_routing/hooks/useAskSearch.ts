@@ -7,6 +7,8 @@ import type {
   Department,
   JobDescription,
   MessagingChannel,
+  QuestionVisibility,
+  SecurityGroup,
   UrgencyLevel,
 } from "../../../shared/types/api";
 import { askService } from "../services/askService";
@@ -20,9 +22,13 @@ export function useAskSearch() {
   const [urgencyReason, setUrgencyReason] = useState("");
   const [isTemporary, setIsTemporary] = useState(false);
   const [includeExpired, setIncludeExpired] = useState(true);
+  const [visibility, setVisibility] = useState<QuestionVisibility>("public");
+  const [allowedGroupIds, setAllowedGroupIds] = useState<string[]>([]);
+  const [isPrivateEphemeral, setIsPrivateEphemeral] = useState(false);
 
   const [departments, setDepartments] = useState<Department[]>([]);
   const [jobDescriptions, setJobDescriptions] = useState<JobDescription[]>([]);
+  const [securityGroups, setSecurityGroups] = useState<SecurityGroup[]>([]);
 
   const [results, setResults] = useState<AskSearchResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -37,10 +43,12 @@ export function useAskSearch() {
     void Promise.all([
       referenceService.listDepartments(),
       referenceService.listJobDescriptions(),
+      referenceService.listSecurityGroups(),
     ])
-      .then(([depts, jds]) => {
+      .then(([depts, jds, groups]) => {
         setDepartments(depts);
         setJobDescriptions(jds);
+        setSecurityGroups(groups);
       })
       .catch(() => {
         // Filtres optionnels
@@ -108,6 +116,10 @@ export function useAskSearch() {
         setActiveContactTargetId(targetUserId);
         return;
       }
+      if (visibility === "restricted" && allowedGroupIds.length === 0) {
+        setError("Sélectionnez au moins un groupe d'habilitation pour une question restreinte.");
+        return;
+      }
       setError(null);
       setNotice(null);
       try {
@@ -119,6 +131,9 @@ export function useAskSearch() {
           urgency_reason: urgencyLevel === "critical" ? urgencyReason.trim() || null : null,
           channel: chosenChannel,
           is_temporary: isTemporary,
+          visibility,
+          allowed_group_ids: visibility === "restricted" ? allowedGroupIds : [],
+          is_private_ephemeral: isPrivateEphemeral,
         });
         setCreatedQuestionByTarget((prev) => ({ ...prev, [targetUserId]: created.id }));
         setActiveContactTargetId(targetUserId);
@@ -129,7 +144,17 @@ export function useAskSearch() {
         setError(getErrorMessage(err));
       }
     },
-    [results, createdQuestionByTarget, config.default_messaging_channel, urgencyLevel, urgencyReason, isTemporary],
+    [
+      results,
+      createdQuestionByTarget,
+      config.default_messaging_channel,
+      urgencyLevel,
+      urgencyReason,
+      isTemporary,
+      visibility,
+      allowedGroupIds,
+      isPrivateEphemeral,
+    ],
   );
 
   const contactPastReferent = useCallback(
@@ -175,8 +200,24 @@ export function useAskSearch() {
     setIsTemporary,
     includeExpired,
     setIncludeExpired,
+    visibility,
+    setVisibility: (val: QuestionVisibility) => {
+      setVisibility(val);
+      if (val === "public") {
+        setAllowedGroupIds([]);
+      }
+    },
+    allowedGroupIds,
+    toggleAllowedGroupId: (gid: string) => {
+      setAllowedGroupIds((prev) =>
+        prev.includes(gid) ? prev.filter((id) => id !== gid) : [...prev, gid],
+      );
+    },
+    isPrivateEphemeral,
+    setIsPrivateEphemeral,
     departments,
     jobDescriptions: filteredJobs,
+    securityGroups,
     results,
     loading,
     error,

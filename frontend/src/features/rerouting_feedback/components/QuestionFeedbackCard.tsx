@@ -52,6 +52,15 @@ export function QuestionFeedbackCard({
       <div className="row-between">
         <h3>{question.question_text}</h3>
         <div className="row">
+          {question.visibility === "restricted" ? (
+            <Badge tone="danger">
+              Restreinte
+              {question.allowed_group_codes.length > 0
+                ? ` (${question.allowed_group_codes.join(", ")})`
+                : ""}
+            </Badge>
+          ) : null}
+          {question.is_private_ephemeral ? <Badge tone="warn">Privée</Badge> : null}
           <Badge tone={question.status === "resolved" ? "ok" : "warn"}>
             {questionStatusLabel(question.status)}
           </Badge>

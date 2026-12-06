@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app.modules.auth_acl.models import SecurityGroup, UserGroup
+from app.modules.auth_acl.services import sql_visible_question_filter
 from app.modules.identity_org.models import Department, User
 from app.modules.questions_rerouting.models import Question, QuestionReroute, QuestionVote
 
@@ -76,6 +79,7 @@ async def list_questions(
     session: AsyncSession,
     viewer_id: uuid.UUID,
     *,
+    viewer_group_ids: Sequence[uuid.UUID] = (),
     mine: bool = False,
     targeted_to_me: bool = False,
     status: str | None = None,
@@ -124,6 +128,9 @@ async def list_questions(
             (QuestionVote.question_id == Question.id) & (QuestionVote.user_id == viewer_id),
         )
         .outerjoin(reroute_sub, reroute_sub.c.question_id == Question.id)
+        .where(
+            sql_visible_question_filter(viewer_id, viewer_group_ids, for_similarity_search=False)
+        )
     )
     if mine:
         stmt = stmt.where(Question.author_id == viewer_id)
@@ -161,3 +168,28 @@ async def fetch_reroutes_for_questions(
     for step in (await session.scalars(stmt)).all():
         grouped.setdefault(step.question_id, []).append(step)
     return grouped
+
+
+async def fetch_group_code_map(session: AsyncSession) -> dict[uuid.UUID, str]:
+    rows = (await session.execute(select(SecurityGroup.id, SecurityGroup.code))).all()
+    return {r[0]: r[1] for r in rows}
+
+
+async def fetch_existing_group_ids(
+    session: AsyncSession, group_ids: Sequence[uuid.UUID]
+) -> set[uuid.UUID]:
+    if not group_ids:
+        return set()
+    rows = (
+        await session.scalars(
+            select(SecurityGroup.id).where(SecurityGroup.id.in_(list(dict.fromkeys(group_ids))))
+        )
+    ).all()
+    return set(rows)
+
+
+async def fetch_user_group_ids(session: AsyncSession, user_id: uuid.UUID) -> set[uuid.UUID]:
+    rows = (
+        await session.scalars(select(UserGroup.group_id).where(UserGroup.user_id == user_id))
+    ).all()
+    return set(rows)

@@ -12,6 +12,7 @@ from app.core.config_runtime import MessagingChannel, UrgencyLevel
 from app.modules.connectors.schemas import ContextualizedContact
 
 QuestionStatus = Literal["open", "resolved", "unresolved", "unknown"]
+QuestionVisibility = Literal["public", "restricted"]
 
 
 class RerouteStepOut(BaseModel):
@@ -34,6 +35,9 @@ class QuestionCreateIn(BaseModel):
     channel: MessagingChannel = "copy"
     is_temporary: bool = False
     expires_at: datetime | None = None
+    visibility: QuestionVisibility = "public"
+    allowed_group_ids: list[uuid.UUID] = Field(default_factory=list)
+    is_private_ephemeral: bool = False
     primary_skill_id: uuid.UUID | None = None
 
 
@@ -71,6 +75,9 @@ class QuestionOut(BaseModel):
     is_temporary: bool
     expires_at: datetime | None = None
     is_expired: bool
+    visibility: QuestionVisibility = "public"
+    allowed_group_codes: list[str] = Field(default_factory=list)
+    is_private_ephemeral: bool = False
     usefulness_score: int
     my_vote: bool | None = None
     reroute_count: int = 0
@@ -96,6 +103,9 @@ class SimilarQuestionOut(BaseModel):
     is_temporary: bool
     expires_at: datetime | None = None
     is_expired: bool
+    visibility: QuestionVisibility = "public"
+    allowed_group_codes: list[str] = Field(default_factory=list)
+    is_private_ephemeral: bool = False
     validity_label: str
     resolution_notes: str | None = None
     resolution_links: list[str] = Field(default_factory=list)

@@ -31,6 +31,7 @@ from app.db.session import create_engine_and_sessionmaker
 from app.main import create_app
 from app.modules.embeddings_client.services import LocalHashEmbeddingsClient
 from app.modules.initiatives.models import Initiative
+from app.modules.questions_rerouting.models import Question
 from app.modules.shield_fairness.models import Solicitation
 
 pytestmark = pytest.mark.skipif(
@@ -754,3 +755,203 @@ async def test_oidc_group_revocation_immediately_blocks_restricted_initiative(
         assert me_res.json()["role"] == "manager"
         assert me_res.json()["is_manager_or_admin"] is True
         assert me_res.json()["group_codes"] == ["GRP_ALL"]
+
+
+async def test_question_acl_and_ephemeral_privacy(
+    seeded_client: tuple[httpx.AsyncClient, str],
+) -> None:
+    client, db_url = seeded_client
+    helene_h = {"X-Dev-User-Email": "helene.garnier@demo.local"}  # GRP_PROG_HELIOS
+    marc_h = {"X-Dev-User-Email": "marc.delacroix@demo.local"}  # GRP_PROG_HELIOS
+    olivier_h = {"X-Dev-User-Email": "olivier.chevalier@demo.local"}  # PAS HELIOS
+    claire_h = {"X-Dev-User-Email": "claire.dubois@demo.local"}  # GRP_ALL uniquement
+    lucas_h = {"X-Dev-User-Email": "lucas.martin@demo.local"}  # GRP_ALL uniquement
+    julien_h = {"X-Dev-User-Email": "julien.mercier@demo.local"}
+    grp_helios = str(_uid("grp:GRP_PROG_HELIOS"))
+
+    # 1. Contrainte DB : question `restricted` sans groupe refusée
+    engine, factory = create_engine_and_sessionmaker(db_url)
+    try:
+        async with factory() as session:
+            session.add(
+                Question(
+                    id=uuid.uuid4(),
+                    question_text="Question restreinte invalide sans groupe",
+                    visibility="restricted",
+                    allowed_group_ids=[],
+                )
+            )
+            with pytest.raises(IntegrityError):
+                await session.flush()
+            await session.rollback()
+    finally:
+        await engine.dispose()
+
+    # 2. Envoi d'une question restreinte HELIOS vers une cible non habilitée (Claire) -> 403
+    bad_target = await client.post(
+        "/api/v1/questions",
+        headers=helene_h,
+        json={
+            "question_text": "Calibration antenne ORION-SIGMA-99 sur lien satellite HELIOS ?",
+            "target_user_id": str(_uid("user:claire")),
+            "visibility": "restricted",
+            "allowed_group_ids": [grp_helios],
+            "channel": "copy",
+        },
+    )
+    assert bad_target.status_code == 403
+
+    # 3. Création question restreinte HELIOS vers Marc (habilité) -> 201
+    created = await client.post(
+        "/api/v1/questions",
+        headers=helene_h,
+        json={
+            "question_text": "Calibration antenne ORION-SIGMA-99 sur lien satellite HELIOS ?",
+            "target_user_id": str(_uid("user:marc")),
+            "visibility": "restricted",
+            "allowed_group_ids": [grp_helios],
+            "channel": "copy",
+        },
+    )
+    assert created.status_code == 201
+    qid = created.json()["id"]
+    assert created.json()["visibility"] == "restricted"
+    assert created.json()["allowed_group_codes"] == ["GRP_PROG_HELIOS"]
+
+    # 4. Redirection vers un collègue non habilité -> 403
+    assert (
+        await client.post(
+            f"/api/v1/questions/{qid}/reroute",
+            headers=helene_h,
+            json={"to_user_id": str(_uid("user:claire")), "reason": "Test refus ACL"},
+        )
+    ).status_code == 403
+
+    # Redirection vers le Directeur (habilité HELIOS) + résolution pour activer B_rerouting
+    assert (
+        await client.post(
+            f"/api/v1/questions/{qid}/reroute",
+            headers=helene_h,
+            json={"to_user_id": str(_uid("user:director")), "reason": "Arbitrage HELIOS"},
+        )
+    ).status_code == 200
+    assert (
+        await client.post(
+            f"/api/v1/questions/{qid}/resolve",
+            headers=helene_h,
+            json={"status": "resolved", "resolution_notes": "Paramètre secret ORION-SIGMA-99 OK"},
+        )
+    ).status_code == 200
+
+    # 5. Claire (non habilitée) -> 404 strict sur détail/vote/reroute/resolve/solicitation
+    assert (await client.get(f"/api/v1/questions/{qid}", headers=claire_h)).status_code == 404
+    assert (
+        await client.post(
+            f"/api/v1/questions/{qid}/vote", headers=claire_h, json={"is_useful": True}
+        )
+    ).status_code == 404
+    assert (
+        await client.post(
+            f"/api/v1/questions/{qid}/reroute",
+            headers=claire_h,
+            json={"to_user_id": str(_uid("user:julien"))},
+        )
+    ).status_code == 404
+    assert (
+        await client.post(
+            f"/api/v1/questions/{qid}/resolve",
+            headers=claire_h,
+            json={"status": "resolved"},
+        )
+    ).status_code == 404
+    assert (
+        await client.post(
+            "/api/v1/solicitations",
+            headers=claire_h,
+            json={
+                "question_id": qid,
+                "target_user_id": str(_uid("user:director")),
+                "question_text": "Test fuite question restreinte",
+                "channel": "copy",
+            },
+        )
+    ).status_code == 404
+
+    # Absente de GET /questions et de /search/ask (zéro fuite texte ET B_rerouting == 0)
+    claire_list = await client.get("/api/v1/questions", headers=claire_h)
+    assert "ORION-SIGMA-99" not in claire_list.text
+
+    ask_claire = await client.post(
+        "/api/v1/search/ask",
+        headers=claire_h,
+        json={"query": "Calibration antenne ORION-SIGMA-99 sur lien satellite HELIOS"},
+    )
+    assert ask_claire.status_code == 200
+    assert "ORION-SIGMA-99" not in ask_claire.text
+    for exp in ask_claire.json()["experts"]:
+        if exp["email"] in ("philippe.moreau@demo.local", "marc.delacroix@demo.local"):
+            assert exp["breakdown"]["rerouting_bonus"] == 0.0
+
+    # 6. Marc (habilité HELIOS) voit la question en direct ET dans les questions similaires
+    assert (await client.get(f"/api/v1/questions/{qid}", headers=marc_h)).status_code == 200
+    ask_marc = await client.post(
+        "/api/v1/search/ask",
+        headers=marc_h,
+        json={"query": "Calibration antenne ORION-SIGMA-99 sur lien satellite HELIOS"},
+    )
+    assert ask_marc.status_code == 200
+    assert any(
+        sq["id"] == qid and sq["allowed_group_codes"] == ["GRP_PROG_HELIOS"]
+        for sq in ask_marc.json()["similar_questions"]
+    )
+
+    # 7. Kit de passation du Directeur : invisible pour Olivier (non HELIOS), visible pour Hélène
+    hk_olivier = await client.get(
+        f"/api/v1/manager/handover/{_uid('user:director')}", headers=olivier_h
+    )
+    assert hk_olivier.status_code == 200
+    assert "ORION-SIGMA-99" not in hk_olivier.text
+
+    hk_helene = await client.get(
+        f"/api/v1/manager/handover/{_uid('user:director')}", headers=helene_h
+    )
+    assert hk_helene.status_code == 200
+    assert "ORION-SIGMA-99" in hk_helene.text
+
+    # 8. Question éphémère privée : visible auteur/référent, 404 tiers, JAMAIS en similar_questions
+    ephem = await client.post(
+        "/api/v1/questions",
+        headers=claire_h,
+        json={
+            "question_text": "Demande confidentielle PRIVATE-EPHEMERAL-777 sur certificat interne",
+            "target_user_id": str(_uid("user:julien")),
+            "visibility": "public",
+            "is_private_ephemeral": True,
+            "channel": "copy",
+        },
+    )
+    assert ephem.status_code == 201
+    eid = ephem.json()["id"]
+    assert ephem.json()["is_private_ephemeral"] is True
+    assert (await client.get(f"/api/v1/questions/{eid}", headers=claire_h)).status_code == 200
+    assert (await client.get(f"/api/v1/questions/{eid}", headers=julien_h)).status_code == 200
+    assert (await client.get(f"/api/v1/questions/{eid}", headers=lucas_h)).status_code == 404
+    assert (
+        "PRIVATE-EPHEMERAL-777" not in (await client.get("/api/v1/questions", headers=lucas_h)).text
+    )
+
+    # Jamais indexée dans similar_questions même pour l'auteur
+    ask_ephem = await client.post(
+        "/api/v1/search/ask",
+        headers=claire_h,
+        json={"query": "Demande confidentielle PRIVATE-EPHEMERAL-777 sur certificat interne"},
+    )
+    assert ask_ephem.status_code == 200
+    assert all(sq["id"] != eid for sq in ask_ephem.json()["similar_questions"])
+
+    # Absente du kit de passation pour un manager tiers
+    hk_julien = await client.get(
+        f"/api/v1/manager/handover/{_uid('user:julien')}", headers=helene_h
+    )
+    assert hk_julien.status_code == 200
+    assert "PRIVATE-EPHEMERAL-777" not in hk_julien.text

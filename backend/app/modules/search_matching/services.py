@@ -20,8 +20,15 @@ from app.modules.auth_acl.schemas import AuthenticatedUser
 from app.modules.auth_acl.services import check_urgency_permission
 from app.modules.connectors.services import build_contextualized_contact
 from app.modules.embeddings_client.services import EmbeddingsPort
-from app.modules.questions_rerouting.repositories import fetch_reroutes_for_questions
-from app.modules.questions_rerouting.schemas import QuestionStatus, SimilarQuestionOut
+from app.modules.questions_rerouting.repositories import (
+    fetch_group_code_map,
+    fetch_reroutes_for_questions,
+)
+from app.modules.questions_rerouting.schemas import (
+    QuestionStatus,
+    QuestionVisibility,
+    SimilarQuestionOut,
+)
 from app.modules.questions_rerouting.services import (
     compute_rerouting_adjustments,
     format_validity_label,
@@ -131,11 +138,14 @@ async def ask_search(
         query_vector=query_vec,
         query_text=query_clean,
         viewer_id=viewer.id,
+        viewer_group_ids=viewer.group_ids,
         include_expired=True,
         limit=25,
     )
     q_ids = [m.question.id for m in raw_q_matches]
     reroutes_by_q = await fetch_reroutes_for_questions(session, q_ids)
+    has_restricted_q = any(m.question.visibility == "restricted" for m in raw_q_matches)
+    q_group_map = await fetch_group_code_map(session) if has_restricted_q else {}
 
     similar_questions: list[SimilarQuestionOut] = []
     reroute_signal_inputs: list[
@@ -194,6 +204,13 @@ async def ask_search(
                 is_temporary=q.is_temporary,
                 expires_at=q.expires_at,
                 is_expired=is_exp,
+                visibility=cast(QuestionVisibility, q.visibility),
+                allowed_group_codes=(
+                    [q_group_map[gid] for gid in q.allowed_group_ids if gid in q_group_map]
+                    if q.visibility == "restricted"
+                    else []
+                ),
+                is_private_ephemeral=q.is_private_ephemeral,
                 validity_label=format_validity_label(
                     is_temporary=q.is_temporary,
                     is_expired=is_exp,

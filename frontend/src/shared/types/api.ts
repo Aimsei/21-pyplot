@@ -6,6 +6,7 @@ export type UrgencyLevel = "normal" | "high" | "critical";
 export type MessagingChannel = "copy" | "mailto" | "teams" | "slack" | "mattermost" | "tchap";
 export type AvailabilityStatus = "open" | "urgent_only" | "focus";
 export type QuestionStatus = "open" | "resolved" | "unresolved" | "unknown";
+export type QuestionVisibility = "public" | "restricted";
 export type InitiativeStatus =
   | "idea"
   | "pending_validation"
@@ -179,6 +180,9 @@ export interface SimilarQuestion {
   is_temporary: boolean;
   expires_at: string | null;
   is_expired: boolean;
+  visibility: QuestionVisibility;
+  allowed_group_codes: string[];
+  is_private_ephemeral: boolean;
   validity_label: string;
   resolution_notes: string | null;
   resolution_links: string[];
@@ -278,6 +282,9 @@ export interface Question {
   is_temporary: boolean;
   expires_at: string | null;
   is_expired: boolean;
+  visibility: QuestionVisibility;
+  allowed_group_codes: string[];
+  is_private_ephemeral: boolean;
   usefulness_score: number;
   my_vote: boolean | null;
   reroute_count: number;

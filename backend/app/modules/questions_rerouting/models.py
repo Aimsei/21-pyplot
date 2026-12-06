@@ -32,6 +32,14 @@ class Question(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             "status IN ('open', 'resolved', 'unresolved', 'unknown')",
             name="questions_status_valid",
         ),
+        CheckConstraint(
+            "visibility IN ('public', 'restricted')",
+            name="ck_questions_visibility_valid",
+        ),
+        CheckConstraint(
+            "visibility = 'public' OR cardinality(allowed_group_ids) > 0",
+            name="ck_questions_restricted_requires_groups",
+        ),
     )
 
     author_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -60,6 +68,11 @@ class Question(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     is_temporary: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     is_expired: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    visibility: Mapped[str] = mapped_column(String(24), nullable=False, default="public")
+    allowed_group_ids: Mapped[list[uuid.UUID]] = mapped_column(
+        ARRAY(UUID(as_uuid=True)), nullable=False, default=list
+    )
+    is_private_ephemeral: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     usefulness_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 

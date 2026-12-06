@@ -9,7 +9,10 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.auth_acl.models import SecurityGroup, UserGroup
-from app.modules.auth_acl.services import sql_visible_initiative_filter
+from app.modules.auth_acl.services import (
+    sql_visible_initiative_filter,
+    sql_visible_question_filter,
+)
 from app.modules.identity_org.models import Department, JobDescription, User
 from app.modules.initiatives.models import Initiative, InitiativeMember
 from app.modules.questions_rerouting.models import Question
@@ -122,11 +125,19 @@ async def get_visible_initiatives_for_user(
 
 
 async def get_referent_questions_for_user(
-    session: AsyncSession, target_user_id: uuid.UUID, limit: int = 20
+    session: AsyncSession,
+    target_user_id: uuid.UUID,
+    *,
+    viewer_id: uuid.UUID,
+    viewer_group_ids: Sequence[uuid.UUID],
+    limit: int = 20,
 ) -> list[Question]:
     stmt = (
         select(Question)
-        .where(Question.final_referent_id == target_user_id)
+        .where(
+            Question.final_referent_id == target_user_id,
+            sql_visible_question_filter(viewer_id, viewer_group_ids, for_similarity_search=False),
+        )
         .order_by(Question.usefulness_score.desc(), Question.created_at.desc())
         .limit(limit)
     )

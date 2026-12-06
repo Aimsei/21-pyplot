@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.auth_acl.services import (
     sql_private_initiative_filter,
     sql_public_initiative_filter,
+    sql_visible_question_filter,
 )
 from app.modules.identity_org.models import Department, JobDescription, User
 from app.modules.initiatives.models import Initiative, InitiativeMember
@@ -338,6 +339,7 @@ async def search_similar_questions(
     query_vector: list[float],
     query_text: str,
     viewer_id: uuid.UUID,
+    viewer_group_ids: Sequence[uuid.UUID] = (),
     include_expired: bool = True,
     limit: int = 20,
 ) -> list[QuestionMatchRow]:
@@ -366,7 +368,10 @@ async def search_similar_questions(
             QuestionVote,
             (QuestionVote.question_id == Question.id) & (QuestionVote.user_id == viewer_id),
         )
-        .where(Question.embedding.is_not(None))
+        .where(
+            Question.embedding.is_not(None),
+            sql_visible_question_filter(viewer_id, viewer_group_ids, for_similarity_search=True),
+        )
     )
     if not include_expired:
         stmt = stmt.where(Question.is_expired.is_(False))

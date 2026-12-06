@@ -5,6 +5,7 @@ import type {
   AskSearchResponse,
   MessagingChannel,
   QuestionDetail,
+  QuestionVisibility,
   Solicitation,
   UrgencyLevel,
 } from "../../../shared/types/api";
@@ -24,6 +25,9 @@ export interface CreateQuestionContactParams {
   urgency_reason?: string | null;
   channel: MessagingChannel;
   is_temporary: boolean;
+  visibility: QuestionVisibility;
+  allowed_group_ids: string[];
+  is_private_ephemeral: boolean;
 }
 
 export const askService = {

@@ -43,6 +43,15 @@ export function SimilarQuestionsList({
               <h3>{q.question_text}</h3>
               <div className="row">
                 <Badge tone="info">Similarité {formatPercent(q.similarity_score)}</Badge>
+                {q.visibility === "restricted" ? (
+                  <Badge tone="danger">
+                    Restreinte
+                    {q.allowed_group_codes.length > 0
+                      ? ` (${q.allowed_group_codes.join(", ")})`
+                      : ""}
+                  </Badge>
+                ) : null}
+                {q.is_private_ephemeral ? <Badge tone="warn">Privée</Badge> : null}
                 <Badge tone={q.status === "resolved" ? "ok" : "neutral"}>
                   {questionStatusLabel(q.status)}
                 </Badge>

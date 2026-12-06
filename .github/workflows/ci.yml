@@ -19,6 +19,7 @@ jobs:
       # Le dépôt est en format sha256 : le git sha1 des runners ne peut pas le fetcher.
       # On télécharge donc le tarball du commit via codeload.
       - name: Download code
+        working-directory: ${{ github.workspace }}
         run: |
           curl -fsSL "https://codeload.github.com/${{ github.repository }}/tar.gz/${{ github.sha }}" -o repo.tgz
           tar -xzf repo.tgz -C "$GITHUB_WORKSPACE" --strip-components=1
@@ -40,6 +41,7 @@ jobs:
       # Le dépôt est en format sha256 : le git sha1 des runners ne peut pas le fetcher.
       # On télécharge donc le tarball du commit via codeload.
       - name: Download code
+        working-directory: ${{ github.workspace }}
         run: |
           curl -fsSL "https://codeload.github.com/${{ github.repository }}/tar.gz/${{ github.sha }}" -o repo.tgz
           tar -xzf repo.tgz -C "$GITHUB_WORKSPACE" --strip-components=1
@@ -63,6 +65,7 @@ jobs:
       # Le dépôt est en format sha256 : le git sha1 des runners ne peut pas le fetcher.
       # On télécharge donc le tarball du commit via codeload.
       - name: Download code
+        working-directory: ${{ github.workspace }}
         run: |
           curl -fsSL "https://codeload.github.com/${{ github.repository }}/tar.gz/${{ github.sha }}" -o repo.tgz
           tar -xzf repo.tgz -C "$GITHUB_WORKSPACE" --strip-components=1
@@ -86,6 +89,7 @@ jobs:
       # Le dépôt est en format sha256 : le git sha1 des runners ne peut pas le fetcher.
       # On télécharge donc le tarball du commit via codeload.
       - name: Download code
+        working-directory: ${{ github.workspace }}
         run: |
           curl -fsSL "https://codeload.github.com/${{ github.repository }}/tar.gz/${{ github.sha }}" -o repo.tgz
           tar -xzf repo.tgz -C "$GITHUB_WORKSPACE" --strip-components=1
@@ -109,6 +113,7 @@ jobs:
       # Le dépôt est en format sha256 : le git sha1 des runners ne peut pas le fetcher.
       # On télécharge donc le tarball du commit via codeload.
       - name: Download code
+        working-directory: ${{ github.workspace }}
         run: |
           curl -fsSL "https://codeload.github.com/${{ github.repository }}/tar.gz/${{ github.sha }}" -o repo.tgz
           tar -xzf repo.tgz -C "$GITHUB_WORKSPACE" --strip-components=1

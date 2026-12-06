@@ -38,6 +38,7 @@ export function useAskSearch() {
   const [createdQuestionByTarget, setCreatedQuestionByTarget] = useState<Record<string, string>>(
     {},
   );
+  const [lastSearchMs, setLastSearchMs] = useState<number | null>(null);
 
   useEffect(() => {
     void Promise.all([
@@ -67,6 +68,7 @@ export function useAskSearch() {
       setNotice(null);
       setActiveContactTargetId(null);
       setCreatedQuestionByTarget({});
+      const start = performance.now();
       try {
         const data = await askService.search({
           query: q,
@@ -76,6 +78,7 @@ export function useAskSearch() {
           include_expired_questions: includeExpired,
         });
         setResults(data);
+        setLastSearchMs(Math.round(performance.now() - start));
       } catch (err) {
         setError(getErrorMessage(err));
       } finally {
@@ -222,6 +225,7 @@ export function useAskSearch() {
     loading,
     error,
     notice,
+    lastSearchMs,
     activeContactTargetId,
     setActiveContactTargetId,
     createdQuestionByTarget,

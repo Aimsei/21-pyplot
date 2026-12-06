@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { AdminConfigPage } from "../features/admin_config/pages/AdminConfigPage";
 import { AskPage } from "../features/ask_routing/pages/AskPage";
+import { CompareAclPage } from "../features/ask_routing/pages/CompareAclPage";
 import { InitiativesPage } from "../features/initiatives/pages/InitiativesPage";
 import { ManagerPage } from "../features/manager_workspace/pages/ManagerPage";
 import { ProfilePage } from "../features/profile_shield/pages/ProfilePage";
 import { FeedbackPage } from "../features/rerouting_feedback/pages/FeedbackPage";
 import { Alert } from "../shared/components/Alert";
+import { ToastProvider } from "../shared/components/ToastProvider";
 import { Layout, type AppRoute } from "./Layout";
 import { AuthProvider, useAuth } from "./providers/AuthProvider";
 import {
@@ -20,9 +22,11 @@ const ROUTE_PATHS: Record<AppRoute, string> = {
   profile: "/profile",
   manager: "/manager",
   admin: "/admin",
+  compareAcl: "/compare-acl",
 };
 
 function parseRoute(pathname: string): AppRoute {
+  if (pathname.startsWith("/compare-acl")) return "compareAcl";
   if (pathname.startsWith("/feedback")) return "feedback";
   if (pathname.startsWith("/initiatives")) return "initiatives";
   if (pathname.startsWith("/profile")) return "profile";
@@ -100,6 +104,7 @@ function AppContent() {
         {effectiveRoute === "profile" && <ProfilePage />}
         {effectiveRoute === "manager" && <ManagerPage />}
         {effectiveRoute === "admin" && <AdminConfigPage />}
+        {effectiveRoute === "compareAcl" && <CompareAclPage />}
       </div>
     </Layout>
   );
@@ -109,7 +114,9 @@ export function App() {
   return (
     <RuntimeConfigProvider>
       <AuthProvider>
-        <AppContent />
+        <ToastProvider>
+          <AppContent />
+        </ToastProvider>
       </AuthProvider>
     </RuntimeConfigProvider>
   );

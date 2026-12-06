@@ -1,6 +1,8 @@
 import { useAuth } from "../../../app/providers/AuthProvider";
 import { Alert } from "../../../shared/components/Alert";
 import { Badge } from "../../../shared/components/Badge";
+import { HiveFlowGraph } from "../components/HiveFlowGraph";
+import { RuntimeConfigVisualizer } from "../components/RuntimeConfigVisualizer";
 import { useAdminConfig } from "../hooks/useAdminConfig";
 
 export function AdminConfigPage() {
@@ -133,59 +135,61 @@ export function AdminConfigPage() {
           </section>
 
           <section className="card stack">
-            <h2>Flux inter-départements anonymisés (préparation Graphe Phase 3)</h2>
+            <h2>La Ruche des Relations — Flux inter-départements anonymisés</h2>
             {vm.diagnostics.recent_department_flows.length === 0 ? (
               <p className="muted">
                 Aucun agrégat calculé pour l&apos;instant (exécutez la tâche de maintenance).
               </p>
             ) : (
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Semaine</th>
-                      <th>Département source</th>
-                      <th>Département cible</th>
-                      <th>Compétence</th>
-                      <th>Sollicitations</th>
-                      <th>Résolues</th>
-                      <th>Redirigées</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {vm.diagnostics.recent_department_flows.map((f, idx) => (
-                      <tr key={`${f.period_week}-${idx}`}>
-                        <td className="mono">{f.period_week}</td>
-                        <td>{f.source_department_name}</td>
-                        <td>{f.target_department_name}</td>
-                        <td>{f.skill_name ?? "—"}</td>
-                        <td>{f.solicitation_count}</td>
-                        <td>{f.resolved_count}</td>
-                        <td>{f.rerouted_count}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <HiveFlowGraph flows={vm.diagnostics.recent_department_flows} />
             )}
+            {vm.diagnostics.recent_department_flows.length > 0 ? (
+              <details>
+                <summary>Données brutes agrégées (tableau)</summary>
+                <div className="table-wrap" style={{ marginTop: "0.5rem" }}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Semaine</th>
+                        <th>Département source</th>
+                        <th>Département cible</th>
+                        <th>Compétence</th>
+                        <th>Sollicitations</th>
+                        <th>Résolues</th>
+                        <th>Redirigées</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {vm.diagnostics.recent_department_flows.map((f, idx) => (
+                        <tr key={`${f.period_week}-${idx}`}>
+                          <td className="mono">{f.period_week}</td>
+                          <td>{f.source_department_name}</td>
+                          <td>{f.target_department_name}</td>
+                          <td>{f.skill_name ?? "—"}</td>
+                          <td>{f.solicitation_count}</td>
+                          <td>{f.resolved_count}</td>
+                          <td>{f.rerouted_count}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            ) : null}
           </section>
         </>
       ) : null}
 
       {vm.activeConfig ? (
-        <section className="grid-2">
-          <div className="card stack">
-            <h2>Configuration RUNTIME active</h2>
-            <small className="mono muted">
-              SHA-256 : {vm.activeConfig.runtime_config_hash.slice(0, 20)}…
-            </small>
-            <pre className="code-block">{JSON.stringify(vm.activeConfig.runtime, null, 2)}</pre>
-          </div>
-          <div className="card stack">
-            <h2>Configuration BUILD embarquée</h2>
-            <small className="muted">Figée au `docker build` (immuable au runtime)</small>
-            <pre className="code-block">{JSON.stringify(vm.activeConfig.build, null, 2)}</pre>
-          </div>
+        <section className="card stack">
+          <h2>Visualiseur graphique du runtime.yaml (modèle 80/20)</h2>
+          <RuntimeConfigVisualizer activeConfig={vm.activeConfig} />
+          <details>
+            <summary>Configuration BUILD embarquée (JSON brut, figée au build)</summary>
+            <pre className="code-block" style={{ marginTop: "0.5rem" }}>
+              {JSON.stringify(vm.activeConfig.build, null, 2)}
+            </pre>
+          </details>
         </section>
       ) : null}
     </div>

@@ -7,6 +7,7 @@ import type {
   InitiativeDetail,
   InitiativeStatus,
 } from "../../../shared/types/api";
+import { PaternityCertificate } from "./PaternityCertificate";
 
 interface InitiativeDetailPanelProps {
   detail: InitiativeDetail;
@@ -72,16 +73,19 @@ export function InitiativeDetailPanel({
       </div>
 
       {/* Paternité horodatée inaltérable */}
-      <div className="card-muted">
-        <strong>Paternité horodatée (inaltérable) :</strong> initiée par{" "}
-        <strong>{detail.created_by_name}</strong> le {formatDateTime(detail.created_at)}
-        {detail.co_initiators.length > 0 ? (
-          <span>
-            {" "}
-            · Co-initiateurs (incluant fusions) :{" "}
-            <strong>{detail.co_initiators.join(", ")}</strong>
-          </span>
-        ) : null}
+      <div className="card-muted stack">
+        <div>
+          <strong>Paternité horodatée (inaltérable) :</strong> initiée par{" "}
+          <strong>{detail.created_by_name}</strong> le {formatDateTime(detail.created_at)}
+          {detail.co_initiators.length > 0 ? (
+            <span>
+              {" "}
+              · Co-initiateurs (incluant fusions) :{" "}
+              <strong>{detail.co_initiators.join(", ")}</strong>
+            </span>
+          ) : null}
+        </div>
+        <PaternityCertificate detail={detail} />
         {detail.validated_by_name ? (
           <div>
             <small className="muted">

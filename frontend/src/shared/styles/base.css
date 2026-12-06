@@ -117,6 +117,12 @@ small,
   padding: var(--space-5) var(--space-4);
 }
 
+.app-footer {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 0 var(--space-4) var(--space-4);
+}
+
 /* Blocs et grilles simples */
 .card {
   background: var(--color-surface);
@@ -401,4 +407,415 @@ summary {
   max-width: 340px;
   font-size: 0.86rem;
   padding: 0.25rem 0.45rem;
+}
+
+/* === Pastille Air-Gapped / Mode Avion (feature 1.5) === */
+.air-gapped-badge {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.air-gapped-text {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.air-gapped-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.air-gapped-dot-online {
+  background: #2f9e44;
+}
+
+.air-gapped-dot-offline {
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+}
+
+.air-gapped-offline-label {
+  color: #0ca678;
+}
+
+.air-gapped-latency {
+  display: block;
+  font-size: 0.75rem;
+}
+
+/* === Avatars hexagonaux (micro-finition) === */
+.avatar-hex {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 40px;
+  clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.avatar-hex-sm {
+  width: 28px;
+  height: 32px;
+  font-size: 0.65rem;
+}
+
+/* === Jauge qualitative à 5 alvéoles === */
+.hex-gauge {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.hex-gauge-cell {
+  width: 14px;
+  height: 16px;
+  clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+  background: var(--color-border);
+}
+
+.hex-gauge-cell-filled {
+  background: var(--color-accent);
+}
+
+/* === Chaîne de rerouting visuelle (feature 1.6) === */
+.reroute-chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+}
+
+.reroute-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.reroute-step-name {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.reroute-step-dept {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+}
+
+.reroute-arrow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+  padding: 0 var(--space-1);
+}
+
+.reroute-arrow-line {
+  font-size: 1rem;
+  color: var(--color-border-strong);
+}
+
+.reroute-final-check {
+  color: #2f9e44;
+  font-weight: 700;
+}
+
+.reroute-saved-badge {
+  margin-top: var(--space-2);
+}
+
+/* === Waterfall score (feature 1.3) === */
+.score-waterfall {
+  display: flex;
+  height: 20px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  margin: var(--space-2) 0;
+}
+
+.score-waterfall-segment {
+  height: 100%;
+}
+
+.wf-initiatives { background: #1A2E4C; }
+.wf-skills { background: #D48E15; }
+.wf-job { background: #64748B; }
+.wf-rerouting-pos { background: #2f9e44; }
+.wf-rerouting-neg { background: #e03131; }
+
+.waterfall-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+.waterfall-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.waterfall-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.score-toggle {
+  display: inline-flex;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.score-toggle button {
+  border: none;
+  border-radius: 0;
+  background: var(--color-surface);
+  padding: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.score-toggle button[aria-pressed="true"] {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.rank-move {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.rank-move-up { color: #2f9e44; }
+.rank-move-down { color: #e03131; }
+
+/* === Split-screen ACL compare (feature 1.2) === */
+.compare-acl-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+@media (max-width: 900px) {
+  .compare-acl-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.compare-acl-col {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  background: var(--color-surface);
+}
+
+.compare-acl-col-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* === Hive flow graph (feature 1.1) === */
+.hive-container {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.hive-hex {
+  cursor: default;
+}
+
+.hive-hex-silo {
+  stroke-dasharray: 4 3;
+}
+
+.hive-bus-factor-pulse {
+  animation: hive-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes hive-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hive-bus-factor-pulse {
+    animation: none;
+  }
+}
+
+/* === Hex radar anti-doublons (feature 1.4) === */
+.hex-radar-container {
+  position: sticky;
+  top: var(--space-4);
+}
+
+/* === Visualiseur runtime.yaml (feature 2.4) === */
+.gov-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-2);
+}
+
+.gov-tile {
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-2) var(--space-3);
+  font-size: 0.85rem;
+}
+
+.gov-tile-label {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.gov-tile-value {
+  font-weight: 600;
+}
+
+.bar-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+  font-size: 0.85rem;
+}
+
+.bar-row-label {
+  min-width: 120px;
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
+}
+
+.bar-track {
+  flex: 1;
+  height: 12px;
+  background: var(--color-surface-muted);
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+}
+
+.bar-fill {
+  height: 100%;
+  background: var(--color-accent);
+  border-radius: 6px 0 0 6px;
+}
+
+.bar-fill-amber { background: #D48E15; }
+.bar-fill-slate { background: #64748B; }
+
+.bar-value {
+  font-size: 0.78rem;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+/* === Toast provider (micro-finition) === */
+.toast-container {
+  position: fixed;
+  bottom: var(--space-4);
+  right: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  z-index: 1000;
+  max-width: 360px;
+}
+
+.toast {
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  font-size: 0.88rem;
+  animation: toast-in 0.2s ease-out;
+}
+
+.toast-ok {
+  background: var(--color-ok-bg);
+  color: var(--color-ok-text);
+  border-color: #b7dfc1;
+}
+
+.toast-error {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-text);
+  border-color: #f2b8b8;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
+}
+
+/* === Surlignage acronymes matchés === */
+mark.acronym-match {
+  background: #FDF4E3;
+  color: inherit;
+  padding: 0 2px;
+  border-radius: 2px;
+}
+
+/* === Trame nid d'abeille subtile === */
+.honeycomb-bg {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='49' viewBox='0 0 28 49'%3E%3Cg fill='none' stroke='%231A2E4C' stroke-opacity='0.03' stroke-width='1'%3E%3Cpath d='M13.99 9.25l13 7.5v15l-13 7.5L1 31.75v-15l12.99-7.5zM3 17.9l12.7 7.35 13.3-7.35M3 30.1l12.7-7.35 13.3 7.35'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* === Dialog de confirmation === */
+dialog.confirm-dialog {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  max-width: 420px;
+}
+
+dialog.confirm-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+/* === Certificat de paternité (feature 2.2) === */
+.paternity-cert {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  background: var(--color-surface-muted);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius);
+  padding: var(--space-2) var(--space-3);
 }

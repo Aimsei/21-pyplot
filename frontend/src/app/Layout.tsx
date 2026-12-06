@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
+import { AirGappedBadge } from "../shared/components/AirGappedBadge";
 import { Badge } from "../shared/components/Badge";
 import { roleLabel } from "../shared/services/formatters";
 import type { AuthenticatedUser, DevUserOption, PublicRuntimeConfig } from "../shared/types/api";
 
-export type AppRoute = "ask" | "feedback" | "initiatives" | "profile" | "manager" | "admin";
+export type AppRoute = "ask" | "feedback" | "initiatives" | "profile" | "manager" | "admin" | "compareAcl";
 
 interface NavItem {
   id: AppRoute;
@@ -68,6 +69,13 @@ export function Layout({
                     </option>
                   ))}
                 </select>
+                <button
+                  type="button"
+                  onClick={() => onNavigate("compareAcl")}
+                  title="Comparer 2 habilitations côte à côte (split-screen ACL)"
+                >
+                  ⚖ Comparer 2 habilitations
+                </button>
               </div>
             ) : null}
 
@@ -103,6 +111,10 @@ export function Layout({
       </nav>
 
       <main className="app-main">{children}</main>
+
+      <footer className="app-footer">
+        <AirGappedBadge />
+      </footer>
     </>
   );
 }

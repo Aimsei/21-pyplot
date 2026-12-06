@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Badge } from "../../../shared/components/Badge";
 import { formatDate, questionStatusLabel } from "../../../shared/services/formatters";
 import type { Question, QuestionDetail, UserDirectoryItem } from "../../../shared/types/api";
+import { RerouteChain } from "./RerouteChain";
 
 interface QuestionFeedbackCardProps {
   question: Question;
@@ -127,18 +128,13 @@ export function QuestionFeedbackCard({
       </div>
 
       {detail && detail.reroutes.length > 0 ? (
-        <div className="card-muted">
-          <strong>Chaîne de redirection :</strong>
-          <ol style={{ margin: "0.3rem 0 0 1.2rem", padding: 0 }}>
-            {detail.reroutes.map((step) => (
-              <li key={step.id}>
-                {step.from_user_name} → <strong>{step.to_user_name}</strong>
-                {step.reason ? ` (« ${step.reason} »)` : ""}{" "}
-                <small className="muted">({formatDate(step.created_at)})</small>
-              </li>
-            ))}
-          </ol>
-        </div>
+        <RerouteChain
+          reroutes={detail.reroutes}
+          finalReferentName={question.final_referent_name}
+          departmentByUserId={Object.fromEntries(
+            directory.map((u) => [u.id, u.department_name]),
+          )}
+        />
       ) : null}
 
       {showResolve && isAuthor ? (

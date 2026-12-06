@@ -1,7 +1,9 @@
 import { Badge, type BadgeTone } from "../../../shared/components/Badge";
 import { ContactPanel } from "../../../shared/components/ContactPanel";
+import { HexGauge } from "../../../shared/components/HexGauge";
 import { formatPercent } from "../../../shared/services/formatters";
 import type { ExpertRecommendation, MessagingChannel } from "../../../shared/types/api";
+import { ScoreWaterfall } from "./ScoreWaterfall";
 
 interface ExpertCardProps {
   expert: ExpertRecommendation;
@@ -47,18 +49,30 @@ export function ExpertCard({
   return (
     <article className="card stack">
       <div className="row-between">
-        <div>
-          <h3>
-            #{rank} — {expert.full_name}
-          </h3>
-          <small className="muted">
-            {expert.job_title ?? "Poste non renseigné"} · {expert.department_name} ·{" "}
-            <span className="mono">{expert.email}</span>
-          </small>
+        <div className="row" style={{ gap: "var(--space-3)" }}>
+          <span className="avatar-hex" style={{ background: "#1A2E4C" }} aria-hidden="true">
+            {expert.full_name
+              .split(/\s+/)
+              .map((p) => p[0] ?? "")
+              .join("")
+              .slice(0, 2)
+              .toUpperCase()}
+          </span>
+          <div>
+            <h3>
+              #{rank} — {expert.full_name}
+            </h3>
+            <small className="muted">
+              {expert.job_title ?? "Poste non renseigné"} · {expert.department_name} ·{" "}
+              <span className="mono">{expert.email}</span>
+            </small>
+          </div>
         </div>
 
         <div className="row">
-          <Badge tone="info">Score {formatPercent(expert.score)}</Badge>
+          <Badge tone="info">
+            <HexGauge score={expert.score} label="" />
+          </Badge>
           {expert.shield.badges.map((lbl) => (
             <Badge key={lbl} tone={badgeToneForShield(lbl)}>
               {lbl}
@@ -69,6 +83,9 @@ export function ExpertCard({
           ) : null}
         </div>
       </div>
+
+      {/* Waterfall visuel du score */}
+      <ScoreWaterfall breakdown={b} shield={expert.shield} />
 
       {/* Preuves explicables (Boîte blanche) */}
       <div>

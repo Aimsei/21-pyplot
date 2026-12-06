@@ -39,10 +39,12 @@ interface RequestOptions {
   body?: unknown;
   query?: Record<string, string | number | boolean | null | undefined>;
   signal?: AbortSignal;
+  /** Override l'en-tête X-Dev-User-Id (uniquement utile en mode dev_local pour la double vue ACL). */
+  devUserIdOverride?: string | null;
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, query, signal } = options;
+  const { method = "GET", body, query, signal, devUserIdOverride } = options;
   let url = `/api/v1${path.startsWith("/") ? path : `/${path}`}`;
   if (query) {
     const params = new URLSearchParams();
@@ -63,7 +65,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
-  const devUid = getStoredDevUserId();
+  const devUid = devUserIdOverride ?? getStoredDevUserId();
   if (devUid) {
     headers["X-Dev-User-Id"] = devUid;
   }

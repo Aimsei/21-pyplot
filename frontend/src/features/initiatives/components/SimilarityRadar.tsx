@@ -1,6 +1,7 @@
 import { Badge } from "../../../shared/components/Badge";
 import { formatDate, formatPercent } from "../../../shared/services/formatters";
 import type { SimilarityCheckResponse } from "../../../shared/types/api";
+import { HexRadarSvg } from "./HexRadarSvg";
 
 interface SimilarityRadarProps {
   similarity: SimilarityCheckResponse | null;
@@ -26,6 +27,25 @@ export function SimilarityRadar({
         Doublon probable : &gt; {formatPercent(duplicateThreshold)} · Synergie :{" "}
         {formatPercent(synergyThreshold)}–{formatPercent(duplicateThreshold)}.
       </small>
+
+      {/* Radar hexagonal visuel */}
+      {similarity && (similarity.duplicates.length > 0 || similarity.synergies.length > 0) ? (
+        <div className="hex-radar-container">
+          <HexRadarSvg
+            duplicates={similarity.duplicates}
+            synergies={similarity.synergies}
+            duplicateThreshold={duplicateThreshold}
+            synergyThreshold={synergyThreshold}
+            onInspect={onInspect}
+          />
+          <div className="row" style={{ justifyContent: "center", marginTop: "4px" }}>
+            <small className="muted">
+              <span style={{ color: "#e03131" }}>●</span> &gt;{formatPercent(duplicateThreshold)} doublon ·{" "}
+              <span style={{ color: "#D48E15" }}>●</span> {formatPercent(synergyThreshold)}–{formatPercent(duplicateThreshold)} synergie
+            </small>
+          </div>
+        </div>
+      ) : null}
 
       {loading ? <p className="muted">Analyse en cours…</p> : null}
 

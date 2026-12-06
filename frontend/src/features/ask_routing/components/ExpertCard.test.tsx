@@ -79,7 +79,8 @@ describe("ExpertCard", () => {
     expect(screen.getByText(/Nadia Benali/)).toBeInTheDocument();
     expect(screen.getByText("Très sollicité cette semaine")).toBeInTheDocument();
     expect(screen.getByText(/Infrastructure à Clés Publiques \(PKI\)/)).toBeInTheDocument();
-    expect(screen.getByText(/Score 62 %/)).toBeInTheDocument();
+    // La jauge hexagonale affiche le libellé qualitatif (score 0.62 → "Moyennement pertinent")
+    expect(screen.getByText(/Moyennement pertinent/)).toBeInTheDocument();
   });
 
   it("disables contact button when urgency matrix rejects target", () => {

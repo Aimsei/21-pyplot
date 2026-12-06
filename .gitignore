@@ -27,3 +27,7 @@ config/runtime/local/
 !.vscode/settings.json
 .idea/
 .DS_Store
+
+# Agent skills
+.vibe
+.agents

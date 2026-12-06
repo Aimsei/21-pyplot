@@ -7,12 +7,26 @@ import { ContactModal } from "./ContactModal";
 import { Drawer } from "./Drawer";
 import { SafeLink, isSafeHttpUrl } from "./SafeLink";
 import { ToastProvider } from "./ToastProvider";
+import { readInitialTheme } from "../hooks/useTheme";
 
 describe("ApixLogo", () => {
-  it("renders dynamic title and organization subtitle", () => {
-    render(<ApixLogo title="Apix" subtitle="Org Souveraine" />);
+  it("renders the 3 interlocking hexagons, dynamic title and organization subtitle", () => {
+    const { container } = render(<ApixLogo title="Apix" subtitle="Org Souveraine" />);
+    expect(container.querySelectorAll("polygon")).toHaveLength(3);
+    expect(container.querySelectorAll(".apix-hex-primary")).toHaveLength(2);
+    expect(container.querySelectorAll(".apix-hex-accent")).toHaveLength(1);
     expect(screen.getByText("Apix")).toBeInTheDocument();
     expect(screen.getByText("Org Souveraine")).toBeInTheDocument();
+  });
+});
+
+describe("useTheme default", () => {
+  it("defaults to light mode when no explicit user preference is stored", () => {
+    window.localStorage.removeItem("apix_theme_pref");
+    expect(readInitialTheme()).toBe("light");
+    window.localStorage.setItem("apix_theme_pref", "dark");
+    expect(readInitialTheme()).toBe("dark");
+    window.localStorage.removeItem("apix_theme_pref");
   });
 });
 

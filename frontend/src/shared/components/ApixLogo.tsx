@@ -1,58 +1,53 @@
 interface ApixLogoProps {
-  /** Titre de l'application lu dynamiquement depuis la configuration (jamais figé si marque blanche). */
+  /** Titre de l'application lu dynamiquement depuis la configuration (défaut : Apix). */
   title?: string;
   /** Sous-titre organisationnel optionnel (ex. `config.organization_name`). */
   subtitle?: string;
-  /** Taille du symbole hexagonal en pixels. */
+  /** Hauteur du symbole hexagonal en pixels. */
   size?: number;
   /** Affiche le wordmark à côté de l'icône. */
   showWordmark?: boolean;
-  /** Variante chromatique (par défaut bicolore Bleu Nuit + Ambre). */
-  variant?: "default" | "mono-dark" | "mono-light";
+  /** Variante chromatique (`auto` s'adapte au thème clair `#1E293B` / sombre `#FAF8F3`). */
+  variant?: "auto" | "light" | "dark" | "mono-dark" | "mono-light";
 }
 
 /**
- * Logo hexagonal vectoriel Apix (alvéole + 3 nœuds humains reliés en Y).
- * 100 % SVG inline, zéro dépendance externe.
+ * Logo officiel Apix : 3 hexagones imbriqués (`#1E293B` / `#FAF8F3` + accent ambre `#E29B35`).
+ * 100 % SVG inline, zéro dépendance externe, compatible CSP stricte `style-src 'self'`.
  */
 export function ApixLogo({
   title = "Apix",
   subtitle,
   size = 32,
   showWordmark = true,
-  variant = "default",
+  variant = "auto",
 }: ApixLogoProps) {
-  const hexFill = variant === "mono-light" ? "#FFFFFF" : "#1A2E4C";
-  const linkStroke =
-    variant === "mono-dark" ? "#FFFFFF" : variant === "mono-light" ? "#1A2E4C" : "#E8AA2E";
-  const outerNodeFill = variant === "mono-light" ? "#1A2E4C" : "#FFFFFF";
-  const centerNodeFill = variant === "mono-dark" ? "#FFFFFF" : "#E8AA2E";
+  const width = Math.round(size * 1.04);
+  const variantClass = variant === "auto" ? "" : `apix-logo-${variant}`;
 
   return (
-    <span className="apix-logo">
+    <span className={`apix-logo ${variantClass}`.trim()}>
       <svg
         xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 40 40"
-        width={size}
+        viewBox="0 0 104 100"
+        width={width}
         height={size}
         fill="none"
         className="apix-logo-mark"
         aria-hidden="true"
       >
-        <path
-          d="M20 3.2L34.55 11.6V28.4L20 36.8L5.45 28.4V11.6L20 3.2Z"
-          fill={hexFill}
+        <polygon
+          className="apix-hex-primary"
+          points="56,27 44,47.8 20,47.8 8,27 20,6.2 44,6.2"
         />
-        <path
-          d="M20 20L20 11.5M20 20L27.4 24.3M20 20L12.6 24.3"
-          stroke={linkStroke}
-          strokeWidth="2.2"
-          strokeLinecap="round"
+        <polygon
+          className="apix-hex-primary"
+          points="56,73 44,93.8 20,93.8 8,73 20,52.2 44,52.2"
         />
-        <circle cx="20" cy="11.2" r="2.6" fill={outerNodeFill} />
-        <circle cx="27.6" cy="24.4" r="2.6" fill={outerNodeFill} />
-        <circle cx="12.4" cy="24.4" r="2.6" fill={outerNodeFill} />
-        <circle cx="20" cy="20" r="3.2" fill={centerNodeFill} />
+        <polygon
+          className="apix-hex-accent"
+          points="95.8,50 83.8,70.8 59.8,70.8 47.8,50 59.8,29.2 83.8,29.2"
+        />
       </svg>
       {showWordmark ? (
         <span className="apix-logo-text">

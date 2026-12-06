@@ -70,7 +70,7 @@ export function HexRadarSvg({
       <polygon
         points={hexRingPoints(rSyn)}
         fill="none"
-        stroke="#D48E15"
+        stroke="#E29B35"
         strokeWidth="1"
         strokeOpacity="0.6"
       />
@@ -96,7 +96,7 @@ export function HexRadarSvg({
             cx={p.x}
             cy={p.y}
             r={p.isDuplicate ? 6 : 5}
-            fill={p.isDuplicate ? "#c93b2b" : "#D48E15"}
+            fill={p.isDuplicate ? "#c93b2b" : "#E29B35"}
             fillOpacity={p.isArchived ? 0.45 : 0.9}
             stroke={p.isArchived ? "#64748b" : "#ffffff"}
             strokeWidth="1.2"
@@ -112,7 +112,7 @@ export function HexRadarSvg({
         </g>
       ))}
 
-      <circle cx={CX} cy={CY} r="3" fill="#1A2E4C" />
+      <circle cx={CX} cy={CY} r="3" fill="#1E293B" />
       <text x={CX} y={CY + 14} textAnchor="middle" fontSize="7" fill="#475467">
         Votre brouillon
       </text>

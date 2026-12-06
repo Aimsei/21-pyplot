@@ -141,6 +141,36 @@ code {
   display: block;
 }
 
+.apix-hex-primary {
+  fill: #1e293b;
+}
+
+.apix-hex-accent {
+  fill: #e29b35;
+}
+
+[data-theme="dark"] .apix-hex-primary {
+  fill: #faf8f3;
+}
+
+.apix-logo-light .apix-hex-primary {
+  fill: #1e293b;
+}
+
+.apix-logo-dark .apix-hex-primary {
+  fill: #faf8f3;
+}
+
+.apix-logo-mono-dark .apix-hex-primary,
+.apix-logo-mono-dark .apix-hex-accent {
+  fill: #1e293b;
+}
+
+.apix-logo-mono-light .apix-hex-primary,
+.apix-logo-mono-light .apix-hex-accent {
+  fill: #faf8f3;
+}
+
 .apix-logo-text {
   display: flex;
   flex-direction: column;
@@ -150,9 +180,9 @@ code {
 
 .apix-logo-wordmark {
   font-family: var(--font-display);
-  font-size: 1.15rem;
+  font-size: 1.2rem;
   font-weight: 700;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
   color: var(--color-text);
 }
 
@@ -195,7 +225,7 @@ code {
   padding: 0.1rem 0.45rem;
   border-radius: var(--radius-pill);
   background: var(--apix-amber-500);
-  color: #122138;
+  color: #1e293b;
   font-weight: 700;
   font-size: 0.68rem;
   letter-spacing: 0.05em;
@@ -1156,8 +1186,8 @@ button.btn-icon {
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  background: #1a2e4c;
-  color: #ffffff;
+  background: #1e293b;
+  color: #faf8f3;
   flex-shrink: 0;
   user-select: none;
 }
@@ -1174,9 +1204,9 @@ button.btn-icon {
   font-size: 0.95rem;
 }
 
-.avatar-tone-0 { background: #1a2e4c; }
-.avatar-tone-1 { background: #24406a; }
-.avatar-tone-2 { background: #a66808; }
+.avatar-tone-0 { background: #1e293b; }
+.avatar-tone-1 { background: #334155; }
+.avatar-tone-2 { background: #9e630d; }
 .avatar-tone-3 { background: #1e563a; }
 .avatar-tone-4 { background: #475569; }
 .avatar-tone-5 { background: #4c3a7a; }
@@ -1255,11 +1285,11 @@ button.btn-icon {
 .honeycomb-bg {
   background-color: var(--color-surface-subtle);
   border: 1px solid var(--color-border);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='49' viewBox='0 0 28 49'%3E%3Cg fill='none' stroke='%231A2E4C' stroke-opacity='0.035' stroke-width='1'%3E%3Cpath d='M13.99 9.25l13 7.5v15l-13 7.5L1 31.75v-15l12.99-7.5zM3 17.9l12.7 7.35 13.3-7.35M3 30.1l12.7-7.35 13.3 7.35'/%3E%3C/g%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='49' viewBox='0 0 28 49'%3E%3Cg fill='none' stroke='%231E293B' stroke-opacity='0.04' stroke-width='1'%3E%3Cpath d='M13.99 9.25l13 7.5v15l-13 7.5L1 31.75v-15l12.99-7.5zM3 17.9l12.7 7.35 13.3-7.35M3 30.1l12.7-7.35 13.3 7.35'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 [data-theme="dark"] .honeycomb-bg {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='49' viewBox='0 0 28 49'%3E%3Cg fill='none' stroke='%23E8AA2E' stroke-opacity='0.05' stroke-width='1'%3E%3Cpath d='M13.99 9.25l13 7.5v15l-13 7.5L1 31.75v-15l12.99-7.5zM3 17.9l12.7 7.35 13.3-7.35M3 30.1l12.7-7.35 13.3 7.35'/%3E%3C/g%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='49' viewBox='0 0 28 49'%3E%3Cg fill='none' stroke='%23E29B35' stroke-opacity='0.06' stroke-width='1'%3E%3Cpath d='M13.99 9.25l13 7.5v15l-13 7.5L1 31.75v-15l12.99-7.5zM3 17.9l12.7 7.35 13.3-7.35M3 30.1l12.7-7.35 13.3 7.35'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 .ask-hero-title {
@@ -1289,7 +1319,7 @@ button.btn-icon {
 
 .prompt-box:focus-within {
   border-color: var(--apix-amber-500);
-  box-shadow: 0 0 0 3px rgba(212, 142, 21, 0.14), var(--shadow-sm);
+  box-shadow: 0 0 0 3px rgba(226, 155, 53, 0.18), var(--shadow-sm);
 }
 
 .prompt-textarea {
@@ -1592,8 +1622,8 @@ progress.apix-progress-ok::-moz-progress-bar {
   background: var(--color-surface-muted);
 }
 
-.wf-initiatives { background: #1a2e4c; fill: #1a2e4c; }
-.wf-skills { background: #d48e15; fill: #d48e15; }
+.wf-initiatives { background: #1e293b; fill: #1e293b; }
+.wf-skills { background: #e29b35; fill: #e29b35; }
 .wf-job { background: #64748b; fill: #64748b; }
 .wf-rerouting-pos { background: #1a8a4b; fill: #1a8a4b; }
 .wf-rerouting-neg { background: #c93b2b; fill: #c93b2b; }
@@ -2241,7 +2271,7 @@ summary:hover {
 }
 
 .legend-dot-amber {
-  color: #d48e15;
+  color: #e29b35;
 }
 
 /* === Visualiseur runtime.yaml (tuiles & barres) === */

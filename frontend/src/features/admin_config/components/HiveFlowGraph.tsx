@@ -17,7 +17,7 @@ interface HiveFlowGraphProps {
   departmentNames?: string[];
 }
 
-const PALETTE = ["#1A2E4C", "#D48E15", "#2f9e44", "#475569", "#7048e8", "#c2255c", "#0b7285"];
+const PALETTE = ["#1E293B", "#E29B35", "#2f9e44", "#475569", "#7048e8", "#c2255c", "#0b7285"];
 
 function colorForDepartment(name: string, index: number): string {
   let hash = 0;
@@ -256,7 +256,7 @@ export function HiveFlowGraph({ flows, departmentNames = [] }: HiveFlowGraphProp
                   points={pts}
                   fill={color}
                   fillOpacity={isSilo ? 0.14 : 0.88}
-                  stroke={isConcentrated ? "#D48E15" : isSilo ? "#adb5bd" : color}
+                  stroke={isConcentrated ? "#E29B35" : isSilo ? "#adb5bd" : color}
                   strokeWidth={isConcentrated ? 3 : isSilo ? 1.5 : 2}
                   className={isConcentrated ? "hive-bus-factor-pulse" : undefined}
                 />
@@ -316,7 +316,7 @@ export function HiveFlowGraph({ flows, departmentNames = [] }: HiveFlowGraphProp
             const strokeWidth = 1.5 + (f.count / maxCount) * 4.5;
             const resolutionRate = f.count > 0 ? f.resolved / f.count : 0;
             const color =
-              resolutionRate >= 0.66 ? "#2f9e44" : resolutionRate >= 0.33 ? "#D48E15" : "#e03131";
+              resolutionRate >= 0.66 ? "#2f9e44" : resolutionRate >= 0.33 ? "#E29B35" : "#e03131";
             const opacity = 0.55 + (f.count / maxCount) * 0.4;
 
             if (f.source === f.target) {

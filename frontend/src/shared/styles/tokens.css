@@ -1,54 +1,58 @@
-/* Design Tokens Apix — « La Ruche de Précision » (WCAG 2.1 AA / AAA, 100 % Air-Gapped) */
+/* Design Tokens Apix — palette officielle (#1E293B / #E29B35 / #FAF8F3), WCAG AA/AAA, 100 % Air-Gapped */
 
 :root {
   /* Typographie (polices .woff2 locales embarquées dans /assets/fonts/) */
   --font-sans: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Marque Apix */
-  --apix-navy-900: #122138;
-  --apix-navy-700: #1a2e4c;
-  --apix-navy-600: #24406a;
-  --apix-navy-100: #e8edf4;
-  --apix-amber-600: #a66808;
-  --apix-amber-500: #d48e15;
-  --apix-amber-400: #e8aa2e;
-  --apix-amber-100: #fdf4e3;
-  --apix-amber-200: #f3d492;
+  /* Marque Apix (couleurs officielles du logo) */
+  --apix-slate-900: #0f172a;
+  --apix-slate-800: #1e293b;
+  --apix-slate-700: #334155;
+  --apix-ivory: #faf8f3;
+  --apix-navy-900: #0f172a;
+  --apix-navy-700: #1e293b;
+  --apix-navy-600: #334155;
+  --apix-navy-100: #e8ecf1;
+  --apix-amber-600: #9e630d;
+  --apix-amber-500: #e29b35;
+  --apix-amber-400: #eab05b;
+  --apix-amber-200: #f2d6a7;
+  --apix-amber-100: #fdf6e9;
 
-  /* Surfaces & bordures */
-  --color-bg: #f6f7f9;
+  /* Surfaces & bordures (light mode par défaut — fond ivoire chaud #FAF8F3 + cartes blanches) */
+  --color-bg: #faf8f3;
   --color-surface: #ffffff;
-  --color-surface-subtle: #f9fafb;
-  --color-surface-muted: #f0f2f6;
-  --color-border: #dce1e8;
-  --color-border-strong: #b6c0ce;
+  --color-surface-subtle: #f7f4ec;
+  --color-surface-muted: #efeae0;
+  --color-border: #e2dcd0;
+  --color-border-strong: #c2bab0;
 
   /* Textes */
-  --color-text: #161e2e;
-  --color-text-secondary: #475467;
-  --color-text-muted: #667085;
+  --color-text: #1e293b;
+  --color-text-secondary: #475569;
+  --color-text-muted: #64748b;
 
   /* Actions */
-  --color-accent: var(--apix-navy-700);
-  --color-accent-hover: var(--apix-navy-600);
-  --color-accent-text: #ffffff;
-  --color-focus-ring: #d48e15;
+  --color-accent: var(--apix-slate-800);
+  --color-accent-hover: var(--apix-slate-700);
+  --color-accent-text: #faf8f3;
+  --color-focus-ring: #e29b35;
 
   /* Sémantique (contrastes vérifiés WCAG AA/AAA) */
   --color-ok-bg: #e9f7ef;
   --color-ok-border: #b6e3c9;
   --color-ok-text: #145b32;
-  --color-warn-bg: #fef6e4;
-  --color-warn-border: #f3d492;
-  --color-warn-text: #854d0e;
+  --color-warn-bg: #fdf6e9;
+  --color-warn-border: #f2d6a7;
+  --color-warn-text: #844e07;
   --color-danger-bg: #fef0ee;
   --color-danger-border: #f5c2bc;
   --color-danger-text: #912018;
-  --color-info-bg: #eaf2fa;
-  --color-info-border: #bcd5ee;
-  --color-info-text: #1b4d7e;
+  --color-info-bg: #eaf1f8;
+  --color-info-border: #bfd2e6;
+  --color-info-text: #1e3a5f;
 
   /* Échelle typographique */
   --text-xs: 0.75rem;
@@ -75,9 +79,9 @@
   --radius-lg: 12px;
   --radius-pill: 9999px;
   --radius: var(--radius-md);
-  --shadow-xs: 0 1px 2px rgba(18, 33, 56, 0.05);
-  --shadow-sm: 0 2px 6px rgba(18, 33, 56, 0.07);
-  --shadow-md: 0 8px 24px rgba(18, 33, 56, 0.11);
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.07);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.12);
 
   /* Layout */
   --demo-bar-height: 40px;
@@ -90,42 +94,42 @@
   --z-toast: 60;
 }
 
-/* Mode sombre optionnel (toggle manuel ou préférence OS) */
+/* Mode sombre optionnel (ardoise #0F172A / #1E293B + ivoire #FAF8F3 + ambre #E29B35) */
 [data-theme="dark"] {
-  --apix-navy-100: #1e3150;
-  --apix-amber-100: #2e2412;
-  --apix-amber-200: #6b4e16;
-  --apix-amber-600: #f2be4d;
+  --apix-navy-100: #29364c;
+  --apix-amber-100: #312512;
+  --apix-amber-200: #70501b;
+  --apix-amber-600: #eab05b;
 
-  --color-bg: #0e1623;
-  --color-surface: #152033;
-  --color-surface-subtle: #19263c;
-  --color-surface-muted: #1f2e47;
-  --color-border: #2a3b57;
-  --color-border-strong: #3e5478;
+  --color-bg: #0f172a;
+  --color-surface: #1e293b;
+  --color-surface-subtle: #172133;
+  --color-surface-muted: #273549;
+  --color-border: #334155;
+  --color-border-strong: #475569;
 
-  --color-text: #f0f4f8;
-  --color-text-secondary: #c0cbd9;
-  --color-text-muted: #8b9bb2;
+  --color-text: #faf8f3;
+  --color-text-secondary: #d7d5ce;
+  --color-text-muted: #94a3b8;
 
-  --color-accent: #e8aa2e;
-  --color-accent-hover: #f2be4d;
-  --color-accent-text: #122138;
+  --color-accent: #e29b35;
+  --color-accent-hover: #eab05b;
+  --color-accent-text: #1e293b;
 
   --color-ok-bg: #11291e;
   --color-ok-border: #1e563a;
   --color-ok-text: #7ee2ab;
-  --color-warn-bg: #2c2210;
-  --color-warn-border: #6b4e16;
-  --color-warn-text: #f7cf78;
+  --color-warn-bg: #312512;
+  --color-warn-border: #70501b;
+  --color-warn-text: #f3c87b;
   --color-danger-bg: #311718;
   --color-danger-border: #6e2b2d;
   --color-danger-text: #fca5a5;
-  --color-info-bg: #132840;
-  --color-info-border: #254d78;
+  --color-info-bg: #162a42;
+  --color-info-border: #2a4d75;
   --color-info-text: #93c5fd;
 
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.32);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.36);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.48);
 }

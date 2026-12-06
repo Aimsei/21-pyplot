@@ -68,7 +68,7 @@ function formatWeightPercent(weight: number): string {
 
 /**
  * Visualiseur graphique du `runtime.yaml` (preuve dynamique du modèle 80/20).
- * Lit toutes les pondérations et la matrice d'urgence directement depuis `activeConfig.runtime`.
+ * Utilise des `<progress>` natifs (zéro style inline, 100 % compatible CSP `style-src 'self'`).
  */
 export function RuntimeConfigVisualizer({ activeConfig }: RuntimeConfigVisualizerProps) {
   const config = useRuntimeConfig();
@@ -96,7 +96,7 @@ export function RuntimeConfigVisualizer({ activeConfig }: RuntimeConfigVisualize
   return (
     <div className="stack">
       {/* 1. Tuiles de gouvernance */}
-      <div className="card stack">
+      <div className="card-muted stack-sm">
         <h3>Tuiles de gouvernance</h3>
         <div className="gov-tiles">
           <div className="gov-tile">
@@ -113,12 +113,19 @@ export function RuntimeConfigVisualizer({ activeConfig }: RuntimeConfigVisualize
           </div>
           <div className="gov-tile">
             <span className="gov-tile-label">TTL RGPD</span>
-            <span className="gov-tile-value">{config.solicitation_nominative_ttl_days} j</span>
+            <span className="gov-tile-value mono">{config.solicitation_nominative_ttl_days} j</span>
           </div>
           <div className="gov-tile">
             <span className="gov-tile-label">Cooldown Focus</span>
-            <span className="gov-tile-value">
+            <span className="gov-tile-value mono">
               {config.focus_cooldown_days > 0 ? `${config.focus_cooldown_days} j` : "Aucun"}
+            </span>
+          </div>
+          <div className="gov-tile">
+            <span className="gov-tile-label">Seuils radar</span>
+            <span className="gov-tile-value mono">
+              {Math.round(config.synergy_threshold * 100)}–
+              {Math.round(config.duplicate_threshold * 100)} %
             </span>
           </div>
           <div className="gov-tile">
@@ -133,7 +140,7 @@ export function RuntimeConfigVisualizer({ activeConfig }: RuntimeConfigVisualize
       </div>
 
       {/* 2. Matrice des droits d'urgence (lue dynamiquement depuis runtime.yaml) */}
-      <div className="card stack">
+      <div className="card-muted stack-sm">
         <h3>Matrice des droits d&apos;urgence</h3>
         <small className="muted">
           Lue depuis <code>urgency.role_rules</code> ({config.urgency_enabled ? "active" : "désactivée"}
@@ -145,9 +152,11 @@ export function RuntimeConfigVisualizer({ activeConfig }: RuntimeConfigVisualize
               <tr>
                 <th>Rôle demandeur</th>
                 {urgencyLevels.map((u) => (
-                  <th key={u}>{URGENCY_LABELS[u]}</th>
+                  <th key={u} className="text-center">
+                    {URGENCY_LABELS[u]}
+                  </th>
                 ))}
-                <th>Écart hiérarchique max</th>
+                <th className="text-center">Écart hiérarchique max</th>
               </tr>
             </thead>
             <tbody>
@@ -159,26 +168,20 @@ export function RuntimeConfigVisualizer({ activeConfig }: RuntimeConfigVisualize
                     {urgencyLevels.map((u) => {
                       const allowed = rule.allowedLevels.includes(u);
                       return (
-                        <td key={u} style={{ textAlign: "center" }}>
+                        <td key={u} className="text-center">
                           {allowed ? (
-                            <span
-                              style={{ color: "#2f9e44", fontWeight: 700 }}
-                              aria-label="Autorisé"
-                            >
+                            <span className="matrix-ok" aria-label="Autorisé">
                               ✓
                             </span>
                           ) : (
-                            <span
-                              style={{ color: "#e03131", fontWeight: 700 }}
-                              aria-label="Refusé"
-                            >
+                            <span className="matrix-deny" aria-label="Refusé">
                               ✕
                             </span>
                           )}
                         </td>
                       );
                     })}
-                    <td className="mono" style={{ textAlign: "center" }}>
+                    <td className="mono text-center">
                       {rule.maxTargetHierarchyDelta !== null
                         ? `+${rule.maxTargetHierarchyDelta}`
                         : "—"}
@@ -191,78 +194,75 @@ export function RuntimeConfigVisualizer({ activeConfig }: RuntimeConfigVisualize
         </div>
       </div>
 
-      {/* 3. Barres de plafonds Mode Focus */}
-      <div className="card stack">
-        <h3>Plafonds Mode Focus (jours)</h3>
-        {ROLE_ORDER.map((role) => {
-          const days = focusCaps[role] ?? 0;
-          const pct = (days / maxFocus) * 100;
-          return (
-            <div key={role} className="bar-row">
-              <span className="bar-row-label">{ROLE_LABELS[role]}</span>
-              <div className="bar-track">
-                <div className="bar-fill" style={{ width: `${pct}%` }} />
+      {/* 3. Barres de plafonds Mode Focus & Pondérations */}
+      <div className="grid-2">
+        <div className="card-muted stack-sm">
+          <h3>Plafonds Mode Focus (jours)</h3>
+          {ROLE_ORDER.map((role) => {
+            const days = focusCaps[role] ?? 0;
+            return (
+              <div key={role} className="bar-row">
+                <span className="bar-row-label">{ROLE_LABELS[role]}</span>
+                <progress className="apix-progress" value={days} max={maxFocus} />
+                <span className="bar-value">{days} j</span>
               </div>
-              <span className="bar-value">{days} j</span>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
 
-      {/* 4. Barres de pondération scoring (lues dynamiquement depuis runtime.yaml) */}
-      <div className="card stack">
-        <h3>Pondération du scoring</h3>
-        <strong style={{ fontSize: "0.85rem" }}>Recherche hybride</strong>
-        <div className="bar-row">
-          <span className="bar-row-label">Vectoriel</span>
-          <div className="bar-track">
-            <div
-              className="bar-fill"
-              style={{ width: `${Math.max(0, Math.min(100, vectorWeight * 100))}%` }}
+        <div className="card-muted stack-sm">
+          <h3>Pondération du scoring</h3>
+          <small className="text-secondary">
+            <strong>Recherche hybride</strong>
+          </small>
+          <div className="bar-row">
+            <span className="bar-row-label">Vectoriel</span>
+            <progress
+              className="apix-progress"
+              value={Math.round(vectorWeight * 100)}
+              max={100}
             />
+            <span className="bar-value">{formatWeightPercent(vectorWeight)}</span>
           </div>
-          <span className="bar-value">{formatWeightPercent(vectorWeight)}</span>
-        </div>
-        <div className="bar-row">
-          <span className="bar-row-label">Lexical</span>
-          <div className="bar-track">
-            <div
-              className="bar-fill bar-fill-amber"
-              style={{ width: `${Math.max(0, Math.min(100, lexicalWeight * 100))}%` }}
+          <div className="bar-row">
+            <span className="bar-row-label">Lexical</span>
+            <progress
+              className="apix-progress apix-progress-amber"
+              value={Math.round(lexicalWeight * 100)}
+              max={100}
             />
+            <span className="bar-value">{formatWeightPercent(lexicalWeight)}</span>
           </div>
-          <span className="bar-value">{formatWeightPercent(lexicalWeight)}</span>
-        </div>
-        <strong style={{ fontSize: "0.85rem", marginTop: "0.5rem" }}>Score profil</strong>
-        <div className="bar-row">
-          <span className="bar-row-label">Projets</span>
-          <div className="bar-track">
-            <div
-              className="bar-fill"
-              style={{ width: `${Math.max(0, Math.min(100, initiativesWeight * 100))}%` }}
+          <small className="text-secondary mt-2">
+            <strong>Score profil</strong>
+          </small>
+          <div className="bar-row">
+            <span className="bar-row-label">Projets</span>
+            <progress
+              className="apix-progress"
+              value={Math.round(initiativesWeight * 100)}
+              max={100}
             />
+            <span className="bar-value">{formatWeightPercent(initiativesWeight)}</span>
           </div>
-          <span className="bar-value">{formatWeightPercent(initiativesWeight)}</span>
-        </div>
-        <div className="bar-row">
-          <span className="bar-row-label">Compétences</span>
-          <div className="bar-track">
-            <div
-              className="bar-fill bar-fill-amber"
-              style={{ width: `${Math.max(0, Math.min(100, skillsWeight * 100))}%` }}
+          <div className="bar-row">
+            <span className="bar-row-label">Compétences</span>
+            <progress
+              className="apix-progress apix-progress-amber"
+              value={Math.round(skillsWeight * 100)}
+              max={100}
             />
+            <span className="bar-value">{formatWeightPercent(skillsWeight)}</span>
           </div>
-          <span className="bar-value">{formatWeightPercent(skillsWeight)}</span>
-        </div>
-        <div className="bar-row">
-          <span className="bar-row-label">Fiche de poste</span>
-          <div className="bar-track">
-            <div
-              className="bar-fill bar-fill-slate"
-              style={{ width: `${Math.max(0, Math.min(100, jobWeight * 100))}%` }}
+          <div className="bar-row">
+            <span className="bar-row-label">Fiche de poste</span>
+            <progress
+              className="apix-progress apix-progress-slate"
+              value={Math.round(jobWeight * 100)}
+              max={100}
             />
+            <span className="bar-value">{formatWeightPercent(jobWeight)}</span>
           </div>
-          <span className="bar-value">{formatWeightPercent(jobWeight)}</span>
         </div>
       </div>
 
@@ -270,7 +270,7 @@ export function RuntimeConfigVisualizer({ activeConfig }: RuntimeConfigVisualize
       <details>
         <summary>JSON brut runtime + SHA-256</summary>
         <small className="mono muted">SHA-256 : {activeConfig.runtime_config_hash}</small>
-        <pre className="code-block" style={{ marginTop: "0.5rem" }}>
+        <pre className="code-block mt-2">
           {JSON.stringify(activeConfig.runtime, null, 2)}
         </pre>
       </details>

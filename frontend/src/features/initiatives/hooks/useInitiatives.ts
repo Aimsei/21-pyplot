@@ -16,6 +16,23 @@ import type {
 } from "../../../shared/types/api";
 import { initiativesService } from "../services/initiativesService";
 
+function readParam(key: string): string {
+  return new URLSearchParams(window.location.search).get(key) ?? "";
+}
+
+function syncUrlParams(entries: Record<string, string>): void {
+  const params = new URLSearchParams(window.location.search);
+  for (const [k, v] of Object.entries(entries)) {
+    if (v) params.set(k, v);
+    else params.delete(k);
+  }
+  const qs = params.toString();
+  const next = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
+  if (`${window.location.pathname}${window.location.search}` !== next) {
+    window.history.replaceState(null, "", next);
+  }
+}
+
 export function useInitiatives() {
   const [items, setItems] = useState<Initiative[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -23,11 +40,11 @@ export function useInitiatives() {
   const [groups, setGroups] = useState<SecurityGroup[]>([]);
   const [directory, setDirectory] = useState<UserDirectoryItem[]>([]);
 
-  // Filtres catalogue
-  const [statusFilter, setStatusFilter] = useState("");
-  const [departmentFilter, setDepartmentFilter] = useState("");
-  const [visibilityFilter, setVisibilityFilter] = useState("");
-  const [searchFilter, setSearchFilter] = useState("");
+  // Filtres catalogue synchronisés avec l'URL
+  const [statusFilter, setStatusFilter] = useState(() => readParam("status"));
+  const [departmentFilter, setDepartmentFilter] = useState(() => readParam("dept"));
+  const [visibilityFilter, setVisibilityFilter] = useState(() => readParam("vis"));
+  const [searchFilter, setSearchFilter] = useState(() => readParam("q"));
   const debouncedSearch = useDebounce(searchFilter, 250);
 
   // Formulaire de création + détection doublons temps réel
@@ -94,8 +111,29 @@ export function useInitiatives() {
   }, [statusFilter, departmentFilter, visibilityFilter, debouncedSearch]);
 
   useEffect(() => {
+    syncUrlParams({
+      status: statusFilter,
+      dept: departmentFilter,
+      vis: visibilityFilter,
+      q: debouncedSearch.trim(),
+    });
+  }, [statusFilter, departmentFilter, visibilityFilter, debouncedSearch]);
+
+  useEffect(() => {
     void loadList();
   }, [loadList]);
+
+  // Ouvre la fiche liée via `?id=<uuid>` au chargement initial
+  useEffect(() => {
+    const initialId = readParam("id");
+    if (!initialId) return;
+    void initiativesService
+      .getDetail(initialId)
+      .then((detail) => setSelectedDetail(detail))
+      .catch(() => {
+        syncUrlParams({ id: "" });
+      });
+  }, []);
 
   // Radar doublons (> 0.85) et synergies (0.70–0.85) en temps réel pendant la saisie
   useEffect(() => {
@@ -129,9 +167,15 @@ export function useInitiatives() {
     try {
       const detail = await initiativesService.getDetail(id);
       setSelectedDetail(detail);
+      syncUrlParams({ id: detail.id });
     } catch (err) {
       setError(getErrorMessage(err));
     }
+  }, []);
+
+  const closeDetail = useCallback(() => {
+    setSelectedDetail(null);
+    syncUrlParams({ id: "" });
   }, []);
 
   const loadCriticalFriends = useCallback(async (id: string) => {
@@ -266,6 +310,7 @@ export function useInitiatives() {
     simLoading,
     selectedDetail,
     setSelectedDetail,
+    closeDetail,
     criticalFriends,
     loading,
     error,

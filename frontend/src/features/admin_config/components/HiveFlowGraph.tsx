@@ -203,8 +203,7 @@ export function HiveFlowGraph({ flows, departmentNames = [] }: HiveFlowGraphProp
             <button
               key={sk}
               type="button"
-              className={activeSkillFilter === sk ? "primary" : undefined}
-              style={{ fontSize: "0.8rem", padding: "0.2rem 0.5rem" }}
+              className={activeSkillFilter === sk ? "primary btn-sm" : "btn-sm"}
               onClick={() => setSkillFilter(sk)}
             >
               {sk}
@@ -223,9 +222,8 @@ export function HiveFlowGraph({ flows, departmentNames = [] }: HiveFlowGraphProp
 
       <div className="hive-container">
         <svg
+          className="hive-svg"
           viewBox={viewBox}
-          width="100%"
-          style={{ maxWidth: "700px", display: "block", margin: "0 auto" }}
           role="img"
           aria-label="Graphe hexagonal des flux inter-départements"
         >

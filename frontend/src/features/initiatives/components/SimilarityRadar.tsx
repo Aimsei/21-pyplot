@@ -1,4 +1,6 @@
-import { Badge } from "../../../shared/components/Badge";
+import { Alert } from "../../../shared/components/Alert";
+import { Badge, type BadgeTone } from "../../../shared/components/Badge";
+import { Icon } from "../../../shared/components/Icon";
 import { formatDate, formatPercent } from "../../../shared/services/formatters";
 import type { SimilarityCheckResponse } from "../../../shared/types/api";
 import { HexRadarSvg } from "./HexRadarSvg";
@@ -11,7 +13,18 @@ interface SimilarityRadarProps {
   onInspect: (id: string) => void;
 }
 
-/** Panneau latéral temps réel affichant les doublons (> 0,85) et synergies (0,70–0,85). */
+function getRadarStatus(
+  loading: boolean,
+  similarity: SimilarityCheckResponse | null,
+): { label: string; tone: BadgeTone } {
+  if (loading) return { label: "Analyse…", tone: "info" };
+  if (!similarity) return { label: "En attente de saisie", tone: "neutral" };
+  if (similarity.duplicates.length > 0) return { label: "Doublon probable", tone: "danger" };
+  if (similarity.synergies.length > 0) return { label: "Synergie détectée", tone: "warn" };
+  return { label: "Champ libre", tone: "ok" };
+}
+
+/** Panneau latéral sticky temps réel affichant les doublons (> 85 %) et synergies (70–85 %). */
 export function SimilarityRadar({
   similarity,
   loading,
@@ -19,18 +32,26 @@ export function SimilarityRadar({
   synergyThreshold,
   onInspect,
 }: SimilarityRadarProps) {
+  const status = getRadarStatus(loading, similarity);
+
   return (
-    <aside className="card stack" aria-label="Radar anti-doublons temps réel">
-      <h3>Radar doublons &amp; synergies</h3>
+    <aside
+      className="card stack-sm radar-sticky"
+      aria-label="Radar anti-doublons temps réel"
+      aria-live="polite"
+    >
+      <div className="row-between">
+        <h3>Radar doublons &amp; synergies</h3>
+        <Badge tone={status.tone}>{status.label}</Badge>
+      </div>
       <small className="muted">
-        Analyse vectorielle en temps réel (inclut les projets archivés, sous contrôle ACL strict).
-        Doublon probable : &gt; {formatPercent(duplicateThreshold)} · Synergie :{" "}
-        {formatPercent(synergyThreshold)}–{formatPercent(duplicateThreshold)}.
+        Analyse vectorielle locale (inclut les projets archivés, sous contrôle ACL strict). Doublon
+        : &gt; {formatPercent(duplicateThreshold)} · Synergie : {formatPercent(synergyThreshold)}–
+        {formatPercent(duplicateThreshold)}.
       </small>
 
-      {/* Radar hexagonal visuel */}
       {similarity && (similarity.duplicates.length > 0 || similarity.synergies.length > 0) ? (
-        <div className="hex-radar-container">
+        <div className="stack-xs">
           <HexRadarSvg
             duplicates={similarity.duplicates}
             synergies={similarity.synergies}
@@ -38,76 +59,91 @@ export function SimilarityRadar({
             synergyThreshold={synergyThreshold}
             onInspect={onInspect}
           />
-          <div className="row" style={{ justifyContent: "center", marginTop: "4px" }}>
+          <div className="row-center">
             <small className="muted">
-              <span style={{ color: "#e03131" }}>●</span> &gt;{formatPercent(duplicateThreshold)} doublon ·{" "}
-              <span style={{ color: "#D48E15" }}>●</span> {formatPercent(synergyThreshold)}–{formatPercent(duplicateThreshold)} synergie
+              <span className="legend-dot-danger">●</span> &gt;{formatPercent(duplicateThreshold)}{" "}
+              doublon · <span className="legend-dot-amber">●</span>{" "}
+              {formatPercent(synergyThreshold)}–{formatPercent(duplicateThreshold)} synergie
             </small>
           </div>
         </div>
       ) : null}
 
-      {loading ? <p className="muted">Analyse en cours…</p> : null}
-
       {!loading && !similarity ? (
-        <p className="card-muted muted">
+        <p className="card-muted muted mb-0">
           Commencez à saisir un titre et un résumé pour détecter les initiatives proches.
         </p>
       ) : null}
 
       {similarity && similarity.duplicates.length === 0 && similarity.synergies.length === 0 ? (
-        <div className="alert alert-ok" style={{ marginBottom: 0 }}>
+        <Alert tone="ok">
           Aucun doublon ni synergie forte détecté parmi les projets qui vous sont accessibles.
-        </div>
+        </Alert>
       ) : null}
 
       {similarity && similarity.duplicates.length > 0 ? (
-        <div className="stack">
-          <strong style={{ color: "var(--color-danger-text)" }}>
+        <div className="stack-sm">
+          <strong className="text-danger">
             Doublons probables ({similarity.duplicates.length})
           </strong>
           {similarity.duplicates.map((m) => (
-            <div key={m.initiative_id} className="card-muted stack">
-              <div className="row-between">
+            <div key={m.initiative_id} className="card-muted stack-xs">
+              <div className="row-between-top">
                 <strong>{m.title}</strong>
                 <Badge tone="danger">{formatPercent(m.similarity_score)}</Badge>
               </div>
+              {m.status === "archived" ? (
+                <Badge tone="danger">
+                  <Icon name="alert" size={12} />
+                  <span>Déjà tenté et abandonné — voir le motif</span>
+                </Badge>
+              ) : null}
               <small className="muted">
                 {m.status_label} · {m.department_name} · Auteur : {m.created_by_name} (
                 {formatDate(m.created_at)})
               </small>
-              <p style={{ marginBottom: 0 }}>{m.public_summary}</p>
+              <p className="mb-0">{m.public_summary}</p>
               {m.archive_reason ? (
-                <small style={{ color: "var(--color-danger-text)" }}>
-                  Motif d&apos;archivage : {m.archive_reason}
-                </small>
+                <small className="text-danger">Motif d&apos;archivage : {m.archive_reason}</small>
               ) : null}
-              <button type="button" onClick={() => onInspect(m.initiative_id)}>
-                Voir la fiche
-              </button>
+              <div>
+                <button
+                  type="button"
+                  className="btn-sm"
+                  onClick={() => onInspect(m.initiative_id)}
+                >
+                  Voir la fiche
+                </button>
+              </div>
             </div>
           ))}
         </div>
       ) : null}
 
       {similarity && similarity.synergies.length > 0 ? (
-        <div className="stack">
-          <strong style={{ color: "var(--color-warn-text)" }}>
+        <div className="stack-sm">
+          <strong className="text-warn">
             Synergies potentielles ({similarity.synergies.length})
           </strong>
           {similarity.synergies.map((m) => (
-            <div key={m.initiative_id} className="card-muted stack">
-              <div className="row-between">
+            <div key={m.initiative_id} className="card-muted stack-xs">
+              <div className="row-between-top">
                 <strong>{m.title}</strong>
                 <Badge tone="warn">{formatPercent(m.similarity_score)}</Badge>
               </div>
               <small className="muted">
                 {m.status_label} · {m.department_name} · Auteur : {m.created_by_name}
               </small>
-              <p style={{ marginBottom: 0 }}>{m.public_summary}</p>
-              <button type="button" onClick={() => onInspect(m.initiative_id)}>
-                Voir la fiche
-              </button>
+              <p className="mb-0">{m.public_summary}</p>
+              <div>
+                <button
+                  type="button"
+                  className="btn-sm"
+                  onClick={() => onInspect(m.initiative_id)}
+                >
+                  Voir la fiche
+                </button>
+              </div>
             </div>
           ))}
         </div>

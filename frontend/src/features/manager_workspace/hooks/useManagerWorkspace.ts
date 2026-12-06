@@ -14,8 +14,24 @@ import { managerService } from "../services/managerService";
 
 export type ManagerTab = "ideas" | "jobs" | "team" | "handover";
 
+function readInitialManagerTab(fallback: ManagerTab): ManagerTab {
+  const param = new URLSearchParams(window.location.search).get("tab");
+  if (param === "ideas" || param === "jobs" || param === "team" || param === "handover") {
+    return param;
+  }
+  return fallback;
+}
+
 export function useManagerWorkspace(defaultTab: ManagerTab) {
-  const [tab, setTab] = useState<ManagerTab>(defaultTab);
+  const [tab, setTabState] = useState<ManagerTab>(() => readInitialManagerTab(defaultTab));
+
+  const setTab = useCallback((next: ManagerTab) => {
+    setTabState(next);
+    const params = new URLSearchParams(window.location.search);
+    params.set("tab", next);
+    const target = `${window.location.pathname}?${params.toString()}`;
+    window.history.replaceState(null, "", target);
+  }, []);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [groups, setGroups] = useState<SecurityGroup[]>([]);
   const [jobs, setJobs] = useState<JobDescription[]>([]);

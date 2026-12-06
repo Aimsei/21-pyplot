@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Icon } from "../../../shared/components/Icon";
 import { useClipboard } from "../../../shared/hooks/useClipboard";
 import { formatDateTimeUtc } from "../../../shared/services/formatters";
 import { computePaternityFingerprint } from "../../../shared/services/paternity";
@@ -10,7 +11,7 @@ interface PaternityCertificateProps {
 
 /**
  * Encart sobre type sceau d'horodatage affichant une empreinte SHA-256 déterministe
- * calculée sur `id | created_by | created_at | title`.
+ * calculée sur `id | created_by | created_at | title` (heure UTC réelle).
  */
 export function PaternityCertificate({ detail }: PaternityCertificateProps) {
   const [fingerprint, setFingerprint] = useState<{ full: string; short: string } | null>(null);
@@ -45,20 +46,23 @@ export function PaternityCertificate({ detail }: PaternityCertificateProps) {
   const proofText = `⬡ Paternité certifiée · ${detail.created_by_name} · ${utcStamp} UTC · ${fingerprint.short}`;
 
   return (
-    <div className="paternity-cert stack" style={{ gap: "4px" }}>
+    <div className="paternity-cert">
       <span>
         ⬡ Paternité certifiée · <strong>{detail.created_by_name}</strong> · {utcStamp} UTC ·{" "}
-        <span className="mono">{fingerprint.short}</span>
+        <span className="mono" title={`SHA-256 complet : ${fingerprint.full}`}>
+          {fingerprint.short}
+        </span>
       </span>
       {detail.co_initiators.length > 0 ? (
-        <small className="muted">Co-initiatrice(s) préservée(s) après fusion.</small>
+        <small className="muted">Co-initiateur(s) préservé(s) après fusion.</small>
       ) : null}
       <button
         type="button"
+        className="btn-sm align-start no-print"
         onClick={() => void copy(proofText)}
-        style={{ alignSelf: "flex-start", fontSize: "0.78rem", padding: "0.2rem 0.5rem" }}
       >
-        {copied ? "Copié ✓" : "Copier la preuve d'horodatage"}
+        <Icon name={copied ? "check" : "copy"} size={12} />
+        <span>{copied ? "Copié ✓" : "Copier la preuve d'horodatage"}</span>
       </button>
     </div>
   );

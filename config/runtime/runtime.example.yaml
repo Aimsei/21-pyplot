@@ -3,7 +3,7 @@
 # Ne JAMAIS stocker de mots de passe ni de secrets ici (utiliser des variables d'environnement).
 
 organization:
-  name: "Organisation Exemple"
+  name: "Apix"
   default_locale: "fr"
   allowed_visibility_levels:
     - "public"

@@ -12,7 +12,7 @@ organization:
 
 auth:
   # "oidc" en production, "dev_local" uniquement en développement/démonstration
-  mode: "oidc"
+  mode: "dev_local"
   dev_default_user_email: null
   oidc:
     issuer_url: "https://sso.internal.example/realms/corp"

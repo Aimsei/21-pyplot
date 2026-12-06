@@ -106,30 +106,94 @@ def compute_smoothing_multiplier(
     )
 
 
+def _to_utc(dt: datetime) -> datetime:
+    return dt.astimezone(UTC) if dt.tzinfo else dt.replace(tzinfo=UTC)
+
+
+def compute_focus_cooldown_until(
+    runtime_config: RuntimeConfig,
+    *,
+    current_status: str = "open",
+    current_focus_until: datetime | None = None,
+    last_focus_ended_at: datetime | None = None,
+    now: datetime | None = None,
+) -> datetime | None:
+    """Retourne la date UTC de fin de carence Focus si une réactivation est bloquée, sinon None."""
+    cooldown_days = runtime_config.shield_fairness.focus_mode.cooldown_days_between_focus
+    if cooldown_days <= 0:
+        return None
+    ref_now = _to_utc(now) if now is not None else datetime.now(UTC)
+
+    norm_current_until = _to_utc(current_focus_until) if current_focus_until is not None else None
+    if (
+        current_status == "focus"
+        and norm_current_until is not None
+        and norm_current_until > ref_now
+    ):
+        # Déjà en mode Focus actif : autoriser l'ajustement du quota ou de la date dans le plafond
+        return None
+
+    candidates: list[datetime] = []
+    if last_focus_ended_at is not None:
+        candidates.append(_to_utc(last_focus_ended_at))
+    if (
+        current_status == "focus"
+        and norm_current_until is not None
+        and norm_current_until <= ref_now
+    ):
+        candidates.append(norm_current_until)
+
+    if not candidates:
+        return None
+    effective_ended = max(candidates)
+    unlock_at = effective_ended + timedelta(days=cooldown_days)
+    return unlock_at if unlock_at > ref_now else None
+
+
 def validate_focus_window(
     runtime_config: RuntimeConfig,
     *,
     role: UserRole,
     availability_status: AvailabilityStatus,
     focus_until: datetime | None,
+    current_status: str = "open",
+    current_focus_until: datetime | None = None,
+    last_focus_ended_at: datetime | None = None,
     now: datetime | None = None,
 ) -> datetime | None:
-    """Valide et borne la date de fin du mode Focus selon `runtime.yaml` et le rôle."""
-    ref_now = now or datetime.now(UTC)
+    """Valide et borne la date de fin du mode Focus + délai de carence selon `runtime.yaml`."""
+    ref_now = _to_utc(now) if now is not None else datetime.now(UTC)
     if availability_status != "focus":
         return None
 
     focus_cfg = runtime_config.shield_fairness.focus_mode
+    cooldown_until = compute_focus_cooldown_until(
+        runtime_config,
+        current_status=current_status,
+        current_focus_until=current_focus_until,
+        last_focus_ended_at=last_focus_ended_at,
+        now=ref_now,
+    )
+    if cooldown_until is not None:
+        raise AppError(
+            f"Délai de carence actif : un intervalle de {focus_cfg.cooldown_days_between_focus} "
+            f"jours est requis entre deux périodes Focus "
+            f"(prochaine activation possible le {cooldown_until.strftime('%d/%m/%Y')})."
+        )
+
     max_days = focus_cfg.max_duration_days_by_role[role]
     if focus_until is None:
         default_days = min(focus_cfg.default_duration_days, max_days)
         return ref_now + timedelta(days=default_days)
 
-    normalized = focus_until if focus_until.tzinfo else focus_until.replace(tzinfo=UTC)
+    normalized = _to_utc(focus_until)
     if normalized <= ref_now:
         raise AppError("La date de fin du mode Focus doit être dans le futur.")
 
-    max_end = ref_now + timedelta(days=max_days, minutes=5)
+    # Borne à la fin de journée UTC du jour J + max_days (cohérent avec `<input type="date">`)
+    max_end = (ref_now + timedelta(days=max_days)).replace(
+        hour=23, minute=59, second=59, microsecond=999999
+    )
     if normalized > max_end:
         raise AppError(
             f"Durée maximale du mode Focus dépassée : votre rôle ({role}) est plafonné à "

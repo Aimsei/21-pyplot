@@ -37,6 +37,7 @@ from app.modules.identity_org.schemas import (
 from app.modules.shield_fairness.repositories import get_user_7d_load
 from app.modules.shield_fairness.schemas import AvailabilityStatus, AvailabilityUpdateIn
 from app.modules.shield_fairness.services import (
+    compute_focus_cooldown_until,
     compute_smoothing_multiplier,
     validate_focus_window,
 )
@@ -263,6 +264,13 @@ async def get_my_profile(
     skills = await get_profile_skills(session, user.id)
     role = cast(UserRole, user.role)
     focus_cfg = runtime_config.shield_fairness.focus_mode
+    cooldown_until = compute_focus_cooldown_until(
+        runtime_config,
+        current_status=user.availability_status,
+        current_focus_until=user.focus_until,
+        last_focus_ended_at=user.last_focus_ended_at,
+        now=now,
+    )
     return UserProfileOut(
         id=user.id,
         email=user.email,
@@ -274,6 +282,9 @@ async def get_my_profile(
         job_title=jtitle,
         availability_status=shield.effective_availability,
         focus_until=shield.focus_until,
+        last_focus_ended_at=user.last_focus_ended_at,
+        focus_cooldown_until=cooldown_until,
+        focus_cooldown_days=focus_cfg.cooldown_days_between_focus,
         max_focus_days_for_role=focus_cfg.max_duration_days_by_role[role],
         default_focus_days=focus_cfg.default_duration_days,
         weekly_quota_max=user.weekly_quota_max,
@@ -294,12 +305,33 @@ async def update_my_availability(
     user = await session.get(User, current_user.id)
     if user is None:
         raise NotFoundError("Profil introuvable.")
+    now = datetime.now(UTC)
     validated_focus_until = validate_focus_window(
         runtime_config,
         role=current_user.role,
         availability_status=payload.availability_status,
         focus_until=payload.focus_until,
+        current_status=user.availability_status,
+        current_focus_until=user.focus_until,
+        last_focus_ended_at=user.last_focus_ended_at,
+        now=now,
     )
+    was_focus = user.availability_status == "focus"
+    prev_focus_until = (
+        user.focus_until.astimezone(UTC)
+        if user.focus_until is not None and user.focus_until.tzinfo
+        else (user.focus_until.replace(tzinfo=UTC) if user.focus_until is not None else None)
+    )
+    if was_focus and payload.availability_status != "focus":
+        user.last_focus_ended_at = min(now, prev_focus_until) if prev_focus_until else now
+    elif (
+        was_focus
+        and payload.availability_status == "focus"
+        and prev_focus_until is not None
+        and prev_focus_until <= now
+    ):
+        user.last_focus_ended_at = prev_focus_until
+
     user.availability_status = payload.availability_status
     user.focus_until = validated_focus_until
     user.weekly_quota_max = payload.weekly_quota_max

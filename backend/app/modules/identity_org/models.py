@@ -114,6 +114,9 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     availability_status: Mapped[str] = mapped_column(String(20), nullable=False, default="open")
     focus_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_focus_ended_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     weekly_quota_max: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
     is_volunteer_reviewer: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     departure_date: Mapped[date | None] = mapped_column(Date, nullable=True)

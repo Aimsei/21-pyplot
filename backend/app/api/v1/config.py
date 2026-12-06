@@ -35,6 +35,7 @@ class PublicRuntimeConfigOut(BaseModel):
     default_weekly_quota: int
     high_load_badge_ratio: float
     focus_default_duration_days: int
+    focus_cooldown_days: int
     focus_max_duration_days_by_role: dict[UserRole, int]
     urgency_enabled: bool
     urgency_levels: list[UrgencyLevel]
@@ -66,6 +67,7 @@ async def get_public_config(
         default_weekly_quota=runtime_cfg.shield_fairness.default_weekly_quota,
         high_load_badge_ratio=runtime_cfg.shield_fairness.high_load_badge_ratio,
         focus_default_duration_days=runtime_cfg.shield_fairness.focus_mode.default_duration_days,
+        focus_cooldown_days=runtime_cfg.shield_fairness.focus_mode.cooldown_days_between_focus,
         focus_max_duration_days_by_role=runtime_cfg.shield_fairness.focus_mode.max_duration_days_by_role,
         urgency_enabled=runtime_cfg.urgency.enabled,
         urgency_levels=runtime_cfg.urgency.levels,

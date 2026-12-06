@@ -37,6 +37,8 @@ shield_fairness:
     focus_urgent_multiplier: 0.35
   focus_mode:
     default_duration_days: 5
+    # Délai minimal (en jours) avant de pouvoir réactiver le mode Focus après sa fin (0 = désactivé)
+    cooldown_days_between_focus: 7
     max_duration_days_by_role:
       intern: 3
       employee: 7

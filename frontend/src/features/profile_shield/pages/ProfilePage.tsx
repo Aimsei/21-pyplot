@@ -18,6 +18,10 @@ export function ProfilePage() {
 
   const p = vm.profile;
   const maxFocusDate = addDaysDateInput(p.max_focus_days_for_role);
+  const isFocusInCooldown =
+    Boolean(p.focus_cooldown_until) &&
+    new Date(p.focus_cooldown_until ?? 0).getTime() > Date.now() &&
+    p.availability_status !== "focus";
   const pendingSkills = p.skills.filter((s) => !s.is_validated_by_user && !s.is_hidden_by_user);
   const activeSkills = p.skills.filter((s) => s.is_validated_by_user && !s.is_hidden_by_user);
   const hiddenSkills = p.skills.filter((s) => s.is_hidden_by_user);
@@ -57,6 +61,13 @@ export function ProfilePage() {
         }}
       >
         <h2>Disponibilité, mode Focus &amp; volontariat</h2>
+        {isFocusInCooldown && p.focus_cooldown_until ? (
+          <Alert tone="warn">
+            Mode Focus en période de carence ({p.focus_cooldown_days} jours entre deux activations
+            selon runtime.yaml). Prochaine activation possible le{" "}
+            <strong>{formatDate(p.focus_cooldown_until)}</strong>.
+          </Alert>
+        ) : null}
         <div className="grid-2">
           <label className="field">
             <span>Statut de disponibilité</span>
@@ -66,8 +77,16 @@ export function ProfilePage() {
             >
               <option value="open">Disponible (open)</option>
               <option value="urgent_only">Urgences uniquement (urgent_only)</option>
-              <option value="focus">Mode Focus temporaire (focus)</option>
+              <option value="focus" disabled={isFocusInCooldown}>
+                Mode Focus temporaire (focus)
+                {isFocusInCooldown ? " — carence en cours" : ""}
+              </option>
             </select>
+            {p.focus_cooldown_days > 0 ? (
+              <small className="muted">
+                Délai de carence configuré ({p.focus_cooldown_days} j entre deux périodes Focus).
+              </small>
+            ) : null}
           </label>
 
           {vm.availability === "focus" ? (

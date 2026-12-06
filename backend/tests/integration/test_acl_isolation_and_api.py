@@ -955,3 +955,73 @@ async def test_question_acl_and_ephemeral_privacy(
     )
     assert hk_julien.status_code == 200
     assert "PRIVATE-EPHEMERAL-777" not in hk_julien.text
+
+
+async def test_focus_max_date_utc_and_cooldown_lifecycle(
+    seeded_client: tuple[httpx.AsyncClient, str],
+) -> None:
+    client, _ = seeded_client
+    claire_h = {"X-Dev-User-Email": "claire.dubois@demo.local"}  # employee, max 7j, cooldown 7j
+
+    # Config publique expose focus_cooldown_days
+    pub_cfg = await client.get("/api/v1/config/public")
+    assert pub_cfg.status_code == 200
+    assert pub_cfg.json()["focus_cooldown_days"] == 7
+
+    # 1. Activation Focus exactement à J + 7 fin de journée UTC (`23:59:00Z`) -> 200 OK (P0-7)
+    max_day_str = (datetime.now(UTC) + timedelta(days=7)).strftime("%Y-%m-%d")
+    act = await client.patch(
+        "/api/v1/profile/availability",
+        headers=claire_h,
+        json={
+            "availability_status": "focus",
+            "focus_until": f"{max_day_str}T23:59:00Z",
+            "weekly_quota_max": 5,
+            "is_volunteer_reviewer": False,
+        },
+    )
+    assert act.status_code == 200
+    assert act.json()["availability_status"] == "focus"
+
+    # 2. Modification du quota pendant un Focus actif -> 200 OK
+    upd = await client.patch(
+        "/api/v1/profile/availability",
+        headers=claire_h,
+        json={
+            "availability_status": "focus",
+            "focus_until": f"{max_day_str}T23:59:00Z",
+            "weekly_quota_max": 4,
+            "is_volunteer_reviewer": True,
+        },
+    )
+    assert upd.status_code == 200
+    assert upd.json()["weekly_quota_max"] == 4
+
+    # 3. Sortie du mode Focus -> enregistre last_focus_ended_at et expose focus_cooldown_until
+    leave = await client.patch(
+        "/api/v1/profile/availability",
+        headers=claire_h,
+        json={
+            "availability_status": "open",
+            "focus_until": None,
+            "weekly_quota_max": 5,
+            "is_volunteer_reviewer": False,
+        },
+    )
+    assert leave.status_code == 200
+    assert leave.json()["last_focus_ended_at"] is not None
+    assert leave.json()["focus_cooldown_until"] is not None
+
+    # 4. Réactivation immédiate bloquée par le délai de carence (400)
+    re_act = await client.patch(
+        "/api/v1/profile/availability",
+        headers=claire_h,
+        json={
+            "availability_status": "focus",
+            "focus_until": f"{(datetime.now(UTC) + timedelta(days=2)).strftime('%Y-%m-%d')}T23:59:00Z",
+            "weekly_quota_max": 5,
+            "is_volunteer_reviewer": False,
+        },
+    )
+    assert re_act.status_code == 400
+    assert "carence" in re_act.text.lower()

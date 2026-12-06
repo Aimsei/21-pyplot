@@ -88,6 +88,7 @@ class FocusModeSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     default_duration_days: int = Field(default=5, ge=1, le=30)
+    cooldown_days_between_focus: int = Field(default=0, ge=0, le=90)
     max_duration_days_by_role: dict[UserRole, int]
 
     @model_validator(mode="after")

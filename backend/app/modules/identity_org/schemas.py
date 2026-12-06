@@ -79,6 +79,9 @@ class UserProfileOut(BaseModel):
     job_title: str | None = None
     availability_status: AvailabilityStatus
     focus_until: datetime | None = None
+    last_focus_ended_at: datetime | None = None
+    focus_cooldown_until: datetime | None = None
+    focus_cooldown_days: int = 0
     max_focus_days_for_role: int
     default_focus_days: int
     weekly_quota_max: int

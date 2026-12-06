@@ -48,7 +48,11 @@ async def reset_expired_focus_modes(session: AsyncSession, *, now: datetime) -> 
             User.focus_until.is_not(None),
             User.focus_until <= now,
         )
-        .values(availability_status="open", focus_until=None)
+        .values(
+            availability_status="open",
+            last_focus_ended_at=func.coalesce(User.focus_until, now),
+            focus_until=None,
+        )
         .returning(User.id)
     )
     return len(list((await session.scalars(stmt)).all()))

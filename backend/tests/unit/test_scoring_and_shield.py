@@ -17,6 +17,7 @@ from app.modules.search_matching.services import (
     compute_hybrid_score,
 )
 from app.modules.shield_fairness.services import (
+    compute_focus_cooldown_until,
     compute_smoothing_multiplier,
     validate_focus_window,
 )
@@ -176,6 +177,119 @@ def test_validate_focus_window_respects_role_caps(runtime_config_dev: RuntimeCon
             focus_until=now - timedelta(minutes=10),
             now=now,
         )
+
+
+def test_validate_focus_window_utc_end_of_day_boundary(runtime_config_dev: RuntimeConfig) -> None:
+    # À 08:00 UTC, l'UI `<input type="date" max={today + 7}>` envoie `YYYY-MM-DDT23:59:00Z`
+    morning = datetime(2026, 12, 6, 8, 0, tzinfo=UTC)
+    max_day_eod = datetime(2026, 12, 13, 23, 59, tzinfo=UTC)  # +7 jours fin de journée
+    accepted = validate_focus_window(
+        runtime_config_dev,
+        role="employee",
+        availability_status="focus",
+        focus_until=max_day_eod,
+        now=morning,
+    )
+    assert accepted == max_day_eod
+
+    # J + max_days + 1 (00:00 UTC) reste strictement refusé
+    day_after = datetime(2026, 12, 14, 0, 0, tzinfo=UTC)
+    with pytest.raises(AppError, match="plafonné à 7 jours"):
+        validate_focus_window(
+            runtime_config_dev,
+            role="employee",
+            availability_status="focus",
+            focus_until=day_after,
+            now=morning,
+        )
+
+
+def test_validate_focus_cooldown_rules(runtime_config_dev: RuntimeConfig) -> None:
+    # runtime.dev.yaml définit cooldown_days_between_focus = 7
+    now = datetime(2026, 12, 10, 10, 0, tzinfo=UTC)
+
+    # 1. Sortie de Focus il y a 2 jours -> bloqué pendant encore 5 jours
+    ended_2d_ago = now - timedelta(days=2)
+    unlock = compute_focus_cooldown_until(
+        runtime_config_dev,
+        current_status="open",
+        last_focus_ended_at=ended_2d_ago,
+        now=now,
+    )
+    assert unlock == ended_2d_ago + timedelta(days=7)
+    with pytest.raises(AppError, match="carence"):
+        validate_focus_window(
+            runtime_config_dev,
+            role="employee",
+            availability_status="focus",
+            focus_until=now + timedelta(days=2),
+            current_status="open",
+            last_focus_ended_at=ended_2d_ago,
+            now=now,
+        )
+
+    # 2. Déjà en Focus actif : ajuster quota/date reste autorisé (pas bloqué par la carence)
+    active_until = now + timedelta(days=3)
+    updated = validate_focus_window(
+        runtime_config_dev,
+        role="employee",
+        availability_status="focus",
+        focus_until=now + timedelta(days=5),
+        current_status="focus",
+        current_focus_until=active_until,
+        last_focus_ended_at=now - timedelta(days=1),
+        now=now,
+    )
+    assert updated == now + timedelta(days=5)
+
+    # 3. Focus expiré hier (avant exécution du cron) -> carence déclenchée !
+    expired_yesterday = now - timedelta(days=1)
+    with pytest.raises(AppError, match="carence"):
+        validate_focus_window(
+            runtime_config_dev,
+            role="employee",
+            availability_status="focus",
+            focus_until=now + timedelta(days=2),
+            current_status="focus",
+            current_focus_until=expired_yesterday,
+            now=now,
+        )
+
+    # 4. Après écoulement complet des 7 jours -> réactivation autorisée
+    ended_8d_ago = now - timedelta(days=8)
+    assert (
+        compute_focus_cooldown_until(
+            runtime_config_dev,
+            current_status="open",
+            last_focus_ended_at=ended_8d_ago,
+            now=now,
+        )
+        is None
+    )
+    ok = validate_focus_window(
+        runtime_config_dev,
+        role="employee",
+        availability_status="focus",
+        focus_until=now + timedelta(days=4),
+        current_status="open",
+        last_focus_ended_at=ended_8d_ago,
+        now=now,
+    )
+    assert ok == now + timedelta(days=4)
+
+    # 5. Cooldown désactivé (0 jour) -> réactivation immédiate autorisée
+    raw = runtime_config_dev.model_dump()
+    raw["shield_fairness"]["focus_mode"]["cooldown_days_between_focus"] = 0
+    no_cd_cfg = RuntimeConfig.model_validate(raw)
+    assert validate_focus_window(
+        no_cd_cfg,
+        role="employee",
+        availability_status="focus",
+        focus_until=now + timedelta(days=2),
+        current_status="open",
+        last_focus_ended_at=now - timedelta(minutes=5),
+        now=now,
+    ) == now + timedelta(days=2)
 
 
 def test_rerouting_adjustments_reward_final_and_penalize_intermediary(

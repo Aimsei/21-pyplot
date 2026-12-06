@@ -31,6 +31,7 @@ export interface PublicRuntimeConfig {
   default_weekly_quota: number;
   high_load_badge_ratio: number;
   focus_default_duration_days: number;
+  focus_cooldown_days: number;
   focus_max_duration_days_by_role: Record<UserRole, number>;
   urgency_enabled: boolean;
   urgency_levels: UrgencyLevel[];
@@ -414,6 +415,9 @@ export interface UserProfile {
   job_title: string | null;
   availability_status: AvailabilityStatus;
   focus_until: string | null;
+  last_focus_ended_at: string | null;
+  focus_cooldown_until: string | null;
+  focus_cooldown_days: number;
   max_focus_days_for_role: number;
   default_focus_days: number;
   weekly_quota_max: number;

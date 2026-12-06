@@ -90,6 +90,6 @@ export function toDateInputValue(iso: string | null | undefined): string {
 
 export function addDaysDateInput(days: number): string {
   const d = new Date();
-  d.setDate(d.getDate() + days);
+  d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }

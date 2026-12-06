@@ -9,8 +9,7 @@ export function useClipboard(): { copied: boolean; copy: (text: string) => Promi
     } catch {
       const ta = document.createElement("textarea");
       ta.value = text;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
+      ta.className = "sr-only";
       document.body.appendChild(ta);
       ta.select();
       document.execCommand("copy");

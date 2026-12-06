@@ -1,8 +1,10 @@
 interface HexGaugeProps {
   /** Score entre 0 et 1. */
   score: number;
-  /** Libellé qualitatif affiché à côté. */
+  /** Libellé qualitatif optionnel affiché à côté (calculé automatiquement si vide). */
   label: string;
+  /** Optionnel : score du meilleur résultat pour qualifier la pertinence relative. */
+  topScore?: number;
 }
 
 function labelForScore(score: number): string {
@@ -13,13 +15,26 @@ function labelForScore(score: number): string {
   return "Faiblement pertinent";
 }
 
+function relativeLabelForScore(score: number, topScore: number): string {
+  if (topScore <= 0) return labelForScore(score);
+  const ratio = score / topScore;
+  if (ratio >= 0.85) return "Très pertinent";
+  if (ratio >= 0.6) return "Pertinent";
+  return "Piste complémentaire";
+}
+
 /**
- * Jauge qualitative à 5 mini-hexagones remplaçant l'affichage d'un pourcentage brut.
- * Le score exact reste accessible en title (boîte blanche).
+ * Jauge qualitative à 5 mini-hexagones remplaçant l'affichage d'un pourcentage brut anxiogène.
+ * Le score exact reste accessible en `title` et `aria-label` (boîte blanche).
  */
-export function HexGauge({ score, label }: HexGaugeProps) {
-  const filled = Math.round(score * 5);
-  const qualitativeLabel = label || labelForScore(score);
+export function HexGauge({ score, label, topScore }: HexGaugeProps) {
+  const normalized =
+    topScore !== undefined && topScore > 0
+      ? Math.max(0.2, Math.min(1, score / topScore))
+      : Math.max(0, Math.min(1, score));
+  const filled = Math.max(0, Math.min(5, Math.round(normalized * 5)));
+  const qualitativeLabel =
+    label || (topScore !== undefined ? relativeLabelForScore(score, topScore) : labelForScore(score));
 
   return (
     <span
@@ -27,13 +42,12 @@ export function HexGauge({ score, label }: HexGaugeProps) {
       role="img"
       aria-label={`Score ${score.toFixed(3)} — ${qualitativeLabel}`}
       title={`Score exact : ${score.toFixed(3)}`}
-      style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
     >
-      <span style={{ fontSize: "0.82rem", fontWeight: 500 }}>{qualitativeLabel}</span>
+      <span className="hex-gauge-label">{qualitativeLabel}</span>
       {Array.from({ length: 5 }, (_, i) => (
         <span
           key={i}
-          className={`hex-gauge-cell ${i < filled ? "hex-gauge-cell-filled" : ""}`}
+          className={`hex-gauge-cell ${i < filled ? "hex-gauge-cell-filled" : ""}`.trim()}
           aria-hidden="true"
         />
       ))}

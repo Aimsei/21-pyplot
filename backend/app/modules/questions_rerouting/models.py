@@ -34,11 +34,11 @@ class Question(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         ),
         CheckConstraint(
             "visibility IN ('public', 'restricted')",
-            name="ck_questions_visibility_valid",
+            name="questions_visibility_valid",
         ),
         CheckConstraint(
             "visibility = 'public' OR cardinality(allowed_group_ids) > 0",
-            name="ck_questions_restricted_requires_groups",
+            name="questions_restricted_requires_groups",
         ),
     )
 

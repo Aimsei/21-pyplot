@@ -113,6 +113,13 @@
           "title": "Default Duration Days",
           "type": "integer"
         },
+        "cooldown_days_between_focus": {
+          "default": 0,
+          "maximum": 90,
+          "minimum": 0,
+          "title": "Cooldown Days Between Focus",
+          "type": "integer"
+        },
         "max_duration_days_by_role": {
           "additionalProperties": {
             "type": "integer"
@@ -257,6 +264,11 @@
         "manager_validation_required": {
           "default": true,
           "title": "Manager Validation Required",
+          "type": "boolean"
+        },
+        "restrict_validation_to_same_department": {
+          "default": false,
+          "title": "Restrict Validation To Same Department",
           "type": "boolean"
         },
         "require_archive_reason": {
@@ -415,6 +427,15 @@
         "groups_claim": {
           "default": "groups",
           "title": "Groups Claim",
+          "type": "string"
+        },
+        "groups_sync_mode": {
+          "default": "authoritative",
+          "enum": [
+            "authoritative",
+            "additive"
+          ],
+          "title": "Groups Sync Mode",
           "type": "string"
         },
         "role_claim": {

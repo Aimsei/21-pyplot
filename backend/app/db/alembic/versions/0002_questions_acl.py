@@ -48,12 +48,12 @@ def upgrade() -> None:
         ),
     )
     op.create_check_constraint(
-        "ck_questions_visibility_valid",
+        "questions_visibility_valid",
         "questions",
         "visibility IN ('public', 'restricted')",
     )
     op.create_check_constraint(
-        "ck_questions_restricted_requires_groups",
+        "questions_restricted_requires_groups",
         "questions",
         "visibility = 'public' OR cardinality(allowed_group_ids) > 0",
     )
@@ -67,8 +67,8 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_index("ix_questions_allowed_group_ids_gin", table_name="questions")
-    op.drop_constraint("ck_questions_restricted_requires_groups", "questions", type_="check")
-    op.drop_constraint("ck_questions_visibility_valid", "questions", type_="check")
+    op.drop_constraint("questions_restricted_requires_groups", "questions", type_="check")
+    op.drop_constraint("questions_visibility_valid", "questions", type_="check")
     op.drop_column("questions", "is_private_ephemeral")
     op.drop_column("questions", "allowed_group_ids")
     op.drop_column("questions", "visibility")

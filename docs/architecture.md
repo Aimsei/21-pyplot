@@ -20,4 +20,4 @@ Expert Finder est une plateforme de mise en relation entre collaborateurs et exp
 
 ## Exploitation
 
-Voir `scripts/audit_config.sh` pour valider une configuration et `scripts/export_airgapped.sh` pour la chaîne de livraison air-gapped.
+Voir `make validate-config` et `scripts/audit_config.sh` pour valider une configuration, et `scripts/export_airgapped.sh` pour la chaîne de livraison air-gapped (voir [deploiement.md](deploiement.md)).

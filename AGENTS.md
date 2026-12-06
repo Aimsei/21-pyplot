@@ -1,7 +1,7 @@
 # AGENTS.md
 ## Commandes
-- Installer les dépendances backend : `uv sync` (dans `backend/`)
-- Installer les dépendances frontend : `pnpm install` (dans `frontend/`)
+- Installer les dépendances backend : `make install-backend` (soit `uv sync --group dev` dans `backend/`)
+- Installer les dépendances frontend : `make install-frontend` (soit `pnpm install` dans `frontend/`, pnpm 9.15)
 - Linter et formater : `make lint` ; corriger : `make fmt`
 - Vérification des types : `make typecheck`
 - Tests : `make test` (backend : `uv run pytest` ; frontend : `pnpm test`)

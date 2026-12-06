@@ -2,7 +2,7 @@
 
 ## Tests d'isolation ACL (priorité absolue)
 
-La suite `backend/tests/test_acl_isolation.py` vérifie systématiquement que :
+Les suites `backend/tests/integration/test_acl_isolation_and_api.py` et `backend/tests/unit/test_acl_and_urgency.py` vérifient systématiquement que :
 
 - Un utilisateur sans habilitation ne peut **ni lire**, **ni retrouver par similarité sémantique**, **ni deviner l'existence** d'un projet `restricted`.
 - La matrice des droits d'urgence est strictement appliquée.
@@ -16,4 +16,4 @@ La suite `backend/tests/test_acl_isolation.py` vérifie systématiquement que :
 
 ## Scoring déterministe
 
-Le moteur `search_matching` est **sans LLM** : 100% reproductible. Les poids sont configurables via la config runtime (`scoring_weights`).
+Le moteur `search_matching` est **sans LLM** : 100% reproductible. Les poids sont configurables via la config runtime (`scoring.hybrid_weights` et `scoring.source_weights`).

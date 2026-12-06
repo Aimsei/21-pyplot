@@ -33,4 +33,4 @@
 
 ## Conservé de test-merge
 CI GitHub Actions (5 jobs), gitleaks, coverage gate 60%,
-TanStack Query, APScheduler, pool DB, .agents/skills/
+TanStack Query, APScheduler, pool DB, design system `.impeccable/design.json` + `DESIGN.md`

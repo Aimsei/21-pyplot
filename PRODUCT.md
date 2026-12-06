@@ -28,7 +28,7 @@ The only expert-matching platform that is **fully sovereign and air-gapped with 
 ## Capabilities and Constraints
 
 - **10 backend modules:** auth_acl, compliance_jobs, connectors, embeddings_client, identity_org, initiatives, questions_rerouting, search_matching, shield_fairness, skills_profile.
-- **6 frontend features:** admin_config, ask_routing, initiatives, manager_workspace, profile_shield, questions, rerouting_feedback, skills.
+- **8 frontend features:** admin_config, ask_routing, initiatives, manager_workspace, profile_shield, questions, rerouting_feedback, skills.
 - **Search & matching:** Hybrid search (pgvector HNSW 65% + lexical tsvector/pg_trgm 35%), weighted by source (projects 50%, validated skills 35%, job description 15%), with rerouting bonuses, freshness decay, and anti-over-solicitation smoothing.
 - **ACL:** 3 levels (`public`, `summary_only`, `restricted`); mandatory SQL pre-filtering before any vector or lexical search; separate `public_embedding` / `private_embedding` columns never queried together; 404 anti-leak on unauthorized `restricted` projects.
 - **Fairness (Shield):** Weekly solicitation quotas per role, "Très sollicité" badge ratio, focus mode with duration caps, hierarchical protection — no individual performance rankings (`expose_individual_rankings: false` locked).

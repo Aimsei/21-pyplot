@@ -5,6 +5,9 @@ Plateforme interne **100 % locale, Air-Gapped ready et sans LLM génératif** de
 > Documentation de cadrage complète :
 > - [Document de référence produit & technique](docs/document_reference_complet.md)
 > - [Architecture du code & organisation du dépôt](docs/architecture_code_repo.md)
+> - [Produit & engagements de marque](PRODUCT.md) · [Design system « Swiss institutional precision »](DESIGN.md) · [Objectifs de la branche](OBJECTIFS.md)
+> - [Architecture & sécurité](docs/architecture.md) · [Guide de déploiement](docs/deploiement.md) · [Sécurité RSSI/CSE](docs/securite.md)
+> - [Audit d'implémentation](docs/audit_implementation.md) · [Critique & pistes](docs/critique_pistes_amelioration.md) · [Refonte UI/UX](docs/ui_ux_refonte.md) · [Démo & pitch](docs/demo_pitch.md)
 
 ---
 
@@ -15,7 +18,7 @@ Plateforme interne **100 % locale, Air-Gapped ready et sans LLM génératif** de
 - **Cloisonnement ACL strict (3 niveaux) :** `public`, `summary_only`, `restricted`. *Pre-filtering* SQL obligatoire avant tout tri vectoriel ou lexical, double colonne séparée (`public_embedding` / `private_embedding` jamais dans la même requête), réponse `404` anti-fuite sur les projets `restricted` non autorisés, et découplage **compétence visible / projet classifié invisible**.
 - **Scoring explicable (boîte blanche) :** recherche hybride (`pgvector` HNSW 65 % + lexical `tsvector`/`pg_trgm` 35 %), pondération par source (projets 50 %, compétences validées non masquées 35 %, fiche de poste 15 %), bonus/malus de rerouting, décroissance fraîcheur et lissage anti-sur-sollicitation (planché `> 0`, sans jamais censurer un expert unique).
 - **Conformité RGPD / CSE :** aucun classement individuel de performance (`expose_individual_rankings: false` verrouillé par Pydantic), maîtrise des compétences en 1 clic (validation/masquage), purge glissante des identifiants nominatifs dans `solicitations` au-delà du TTL configuré (30 jours par défaut).
-- **Frontend volontairement minimaliste :** HTML sémantique pur + variables CSS isolées (`frontend/src/shared/styles/`), logique isolée dans `services/` et `hooks/`, prêt à être restylé sans réécrire la logique métier.
+- **Frontend designé « Swiss institutional precision » :** design system documenté dans [`DESIGN.md`](DESIGN.md) (fond blanc, encre #111, un seul rouge signal #d0021b, stripe de classification 4 px, rayons 2 px, zéro ombre au repos), polices auto-hébergées (Archivo + IBM Plex Mono, aucun chargement réseau), 8 parcours dans `frontend/src/features/` (miroirs des modules backend), données via TanStack Query + `react-router-dom` v7.
 
 ---
 
@@ -40,6 +43,7 @@ Ne contient **aucun secret**, aucune URL interne client ni règle métier modifi
 | `config/build/build.yaml` | `fastembed` (ONNX CPU) | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | `384` | **Défaut dev local** (vrai modèle multilingue FR ~220 Mo) |
 | `config/build/build.prod.yaml` | `sentence_transformers` | `BAAI/bge-m3` | `1024` | **Production On-Premise / Air-Gapped** |
 | `config/build/build.light.yaml` | `hash_local` | `local-ngram-hash-v1` | `384` | **Ultra-léger / CI hors-ligne** (0 téléchargement, démarrage < 1 s) |
+| `config/build/build.example.yaml` | — | — | — | **Modèle documenté** utilisé par `scripts/audit_config.sh` |
 
 > **Cohérence vectorielle :** la migration Alembic `0001_initial_schema` lit `embedding.dimension` dans `build.yaml` pour créer les colonnes `VECTOR(dim)` et les index `HNSW`. En cas de changement de dimension, recréer le volume PostgreSQL (`docker compose down -v`).
 
@@ -65,8 +69,10 @@ Audit hors-ligne d'une configuration :
 make validate-config
 # ou :
 cd backend && uv run python ../scripts/validate_config.py \
-  --build ../config/build/build.prod.yaml \
-  --runtime ../config/runtime/runtime.example.yaml
+  --build ../config/build/build.yaml \
+  --runtime ../config/runtime/runtime.dev.yaml
+# ou audit complet (schémas JSON + scan de secrets) :
+./scripts/audit_config.sh config/runtime/runtime.dev.yaml
 ```
 
 ---
@@ -75,7 +81,7 @@ cd backend && uv run python ../scripts/validate_config.py \
 
 ### Prérequis
 - Docker + Docker Compose v2 (sous WSL2 : activer *Docker Desktop → Settings → Resources → WSL Integration*)
-- Optionnel pour les checks locaux hors conteneur : Python 3.12 + `uv`, Node 22 + `pnpm` 12+, `make`
+- Optionnel pour les checks locaux hors conteneur : Python 3.12 + `uv`, Node 22 + `pnpm` 9.15 (lockfile v9), `make`
 
 ### 1. Lancer la stack complète
 ```bash
@@ -83,9 +89,10 @@ cd backend && uv run python ../scripts/validate_config.py \
 cp .env.example .env
 
 # Build et démarrage (télécharge paraphrase-multilingual-MiniLM-L12-v2 au build uniquement)
+# (équivalent : make dev)
 docker compose up -d --build
 # ou mode ultra-léger sans téléchargement de modèle :
-BUILD_CONFIG_FILE=config/build/build.light.yaml docker compose up -d --build
+# make dev-light   (ou BUILD_CONFIG_FILE=config/build/build.light.yaml docker compose up -d --build)
 ```
 
 ### 2. Appliquer les migrations Alembic et injecter le seed de démo (idempotent)
@@ -143,18 +150,18 @@ Les deux tâches tournent également en tâche de fond lorsque `compliance.enabl
 
 ## Déploiement Production On-Premise & Air-Gapped
 
-1. **Sur la machine de build (connectée) :** construire avec `build.prod.yaml` (`BAAI/bge-m3`, 1024 dim) et exporter l'archive autonome :
+1. **Sur la machine de build (connectée) :** construire les 4 images (avec le profil `BUILD_CONFIG_FILE`, ex. `config/build/build.prod.yaml` pour `BAAI/bge-m3`, 1024 dim) et exporter l'archive autonome :
    ```bash
-   ./scripts/export_airgapped.sh config/build/build.prod.yaml 0.1.0
+   ./scripts/export_airgapped.sh 0.1.0
+   # -> dist/expert-finder-airgapped-0.1.0.tar
    ```
-2. **Transférer** `relations-platform-0.1.0-airgapped.tar.gz` et `.sha256` sur le serveur déconnecté.
+2. **Transférer** `dist/expert-finder-airgapped-0.1.0.tar` sur le serveur déconnecté.
 3. **Sur le serveur Air-Gapped :**
    ```bash
-   sha256sum -c relations-platform-0.1.0-airgapped.tar.gz.sha256
-   gunzip -c relations-platform-0.1.0-airgapped.tar.gz | docker load
+   docker load -i expert-finder-airgapped-0.1.0.tar
 
    export POSTGRES_PASSWORD='<secret-fort>'
-   export RUNTIME_CONFIG_FILE=/etc/relations-platform/runtime.yaml
+   export RUNTIME_CONFIG_FILE=/etc/relations-platform/runtime.yaml   # chemin absolu
    export OIDC_JWKS_JSON='<jwks-local-json>'
 
    docker compose \
@@ -183,10 +190,10 @@ TEST_DATABASE_URL="postgresql+asyncpg://relations_app:change_me_dev_only@127.0.0
 
 ### Structure du dépôt
 ```text
-config/         # build/ (build-time) et runtime/ (couche 20 % montée :ro)
-deploy/         # docker/ (4 Dockerfiles), compose/ (base/dev/prod/airgapped), proxy/ (nginx.conf)
-backend/        # app/core, app/db (Alembic + seed), app/modules (10 domaines), app/api/v1, embeddings_server, tests
-frontend/       # src/app, src/shared, src/features (6 parcours miroirs du backend)
-docs/           # Documents de référence produit et architecture
-scripts/        # validate_config.py, export_airgapped.sh
+config/         # build/ (build.yaml, build.prod.yaml, build.light.yaml, build.example.yaml + schéma) et runtime/ (runtime.dev.yaml, runtime.example.yaml + schéma, montés :ro)
+deploy/         # docker/ (4 Dockerfiles + init-db.sql + postgresql.conf), compose/ (base/dev/prod/airgapped), proxy/ (nginx.conf)
+backend/        # app/core, app/db (Alembic + seed), app/modules (10 domaines), app/api/v1 (11 routeurs), embeddings_server, tests (unit + integration)
+frontend/       # src/app, src/shared, src/features (8 parcours miroirs du backend)
+docs/           # Référence produit/architecture, audit, critique, UI/UX, démo & pitch
+scripts/        # validate_config.py, audit_config.sh, export_airgapped.sh
 ```

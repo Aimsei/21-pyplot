@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRuntimeConfig } from "../../../app/providers/RuntimeConfigProvider";
 import { getErrorMessage } from "../../../shared/services/apiClient";
 import { referenceService } from "../../../shared/services/referenceService";
@@ -35,6 +35,8 @@ export function useAskSearch() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [activeContactTargetId, setActiveContactTargetId] = useState<string | null>(null);
+  const [contactingTargetId, setContactingTargetId] = useState<string | null>(null);
+  const contactingRef = useRef<Set<string>>(new Set());
   const [createdQuestionByTarget, setCreatedQuestionByTarget] = useState<Record<string, string>>(
     {},
   );
@@ -119,10 +121,15 @@ export function useAskSearch() {
         setActiveContactTargetId(targetUserId);
         return;
       }
-      if (visibility === "restricted" && allowedGroupIds.length === 0) {
-        setError("Sélectionnez au moins un groupe d'habilitation pour une question restreinte.");
+      if (contactingRef.current.has(targetUserId)) {
         return;
       }
+      if (visibility === "restricted" && allowedGroupIds.length === 0) {
+        setError("Sélectionnez au moins un groupe autorisé pour une question restreinte.");
+        return;
+      }
+      contactingRef.current.add(targetUserId);
+      setContactingTargetId(targetUserId);
       setError(null);
       setNotice(null);
       try {
@@ -141,10 +148,13 @@ export function useAskSearch() {
         setCreatedQuestionByTarget((prev) => ({ ...prev, [targetUserId]: created.id }));
         setActiveContactTargetId(targetUserId);
         setNotice(
-          `Mise en relation enregistrée (${created.final_referent_name ?? "référent"}). Vous pouvez copier/ouvrir le message ci-dessous et suivre la résolution dans « Mes mises en relation ».`,
+          `Message préparé pour ${created.final_referent_name ?? "votre collègue"}. Retrouvez cet échange dans « Mes échanges ».`,
         );
       } catch (err) {
         setError(getErrorMessage(err));
+      } finally {
+        contactingRef.current.delete(targetUserId);
+        setContactingTargetId((prev) => (prev === targetUserId ? null : prev));
       }
     },
     [
@@ -228,6 +238,7 @@ export function useAskSearch() {
     lastSearchMs,
     activeContactTargetId,
     setActiveContactTargetId,
+    contactingTargetId,
     createdQuestionByTarget,
     runSearch,
     voteSimilarQuestion,

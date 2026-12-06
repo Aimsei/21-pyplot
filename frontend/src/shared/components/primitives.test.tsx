@@ -1,12 +1,14 @@
+import { useEffect } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { selectConciseDemoUsers } from "../../app/Layout";
 import { ApixLogo } from "./ApixLogo";
 import { ComboboxMulti } from "./ComboboxMulti";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ContactModal } from "./ContactModal";
 import { Drawer } from "./Drawer";
 import { SafeLink, isSafeHttpUrl } from "./SafeLink";
-import { ToastProvider } from "./ToastProvider";
+import { ToastProvider, useToast } from "./ToastProvider";
 import { readInitialTheme } from "../hooks/useTheme";
 
 describe("ApixLogo", () => {
@@ -140,5 +142,58 @@ describe("ContactModal", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Slack" }));
     expect(screen.getByText(/ne supporte pas le pré-remplissage direct/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Copier et ouvrir Slack/ })).toBeInTheDocument();
+  });
+});
+
+describe("ToastProvider stability", () => {
+  it("keeps context reference stable and displays a notice only once", () => {
+    let effectRuns = 0;
+    function Trigger({ msg }: { msg: string }) {
+      const toast = useToast();
+      useEffect(() => {
+        effectRuns += 1;
+        toast.push(msg, "ok");
+      }, [msg, toast]);
+      return null;
+    }
+
+    render(
+      <ToastProvider>
+        <Trigger msg="Message envoyé" />
+      </ToastProvider>,
+    );
+
+    expect(effectRuns).toBe(1);
+    expect(screen.getAllByText("Message envoyé")).toHaveLength(1);
+  });
+});
+
+describe("selectConciseDemoUsers", () => {
+  it("reduces a large directory to 4 representative distinct roles", () => {
+    const mk = (id: string, role: "employee" | "expert" | "manager" | "admin", groups: string[]) => ({
+      id,
+      email: `${id}@demo.local`,
+      full_name: id,
+      role,
+      hierarchy_level: 2,
+      department_name: "Dept",
+      job_title: null,
+      availability_status: "open",
+      group_codes: groups,
+      demo_hint: "hint",
+    });
+
+    const list = [
+      mk("emp1", "employee", ["GRP_ALL"]),
+      mk("emp2", "employee", ["GRP_ALL", "GRP_X"]),
+      mk("exp1", "expert", ["GRP_ALL"]),
+      mk("exp2", "expert", ["GRP_ALL", "GRP_X", "GRP_Y"]),
+      mk("mgr1", "manager", ["GRP_ALL"]),
+      mk("mgr2", "manager", ["GRP_ALL", "GRP_X"]),
+      mk("adm1", "admin", ["GRP_ALL"]),
+    ];
+
+    const picked = selectConciseDemoUsers(list, "emp1");
+    expect(picked.map((u) => u.id)).toEqual(["emp1", "exp2", "mgr2", "adm1"]);
   });
 });

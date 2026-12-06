@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ApixLogo } from "../../../shared/components/ApixLogo";
 import { Icon } from "../../../shared/components/Icon";
 import { urgencyLabel } from "../../../shared/services/formatters";
@@ -13,7 +13,6 @@ import type {
 interface SearchBarProps {
   appTitle: string;
   compact: boolean;
-  focusTick?: number;
   query: string;
   onQueryChange: (val: string) => void;
   departmentId: string;
@@ -48,33 +47,32 @@ interface SearchBarProps {
 
 const SAMPLE_PROMPTS: { label: string; prompt: string }[] = [
   {
-    label: "Certificat mTLS / PKI",
-    prompt: "Comment renouveler un certificat mTLS interne signé par la PKI sur Kubernetes ?",
+    label: "Certificat de sécurité",
+    prompt: "Qui peut m'aider à renouveler un certificat de sécurité sur nos serveurs ?",
   },
   {
-    label: "Crypto post-quantique",
-    prompt: "Cryptographie post-quantique ML-KEM en Python",
+    label: "Conformité RGPD",
+    prompt: "J'ai une question sur le RGPD et la protection des données personnelles",
   },
   {
-    label: "Banc HIL ARINC 429",
-    prompt: "Banc de test HIL pour trames ARINC 429 en DO-178C",
+    label: "Déploiement Docker",
+    prompt: "Comment déployer une application avec Docker et Kubernetes ?",
   },
   {
-    label: "Test ACL HELIOS",
-    prompt: "Programme HELIOS ORION-X7 VALKYRIE-88",
+    label: "API Python & données",
+    prompt: "Besoin d'aide sur une API Python et une base de données PostgreSQL",
   },
 ];
 
 /**
- * Barre de prompt épurée orientée humain (règle des 3 secondes) :
- * - État initial centré avec trame nid d'abeille ultra-subtile (3,5 %)
- * - Filtres compacts intégrés en puces, options avancées repliées par défaut
- * - Soumission rapide `Ctrl+Enter` / `Cmd+Enter`, focus global `Ctrl+K`
+ * Barre de recherche simple orientée humain :
+ * - Grande zone de message lisible et accueillante
+ * - Filtres en français courant, options secondaires repliées
+ * - Aucun raccourci clavier technique imposé
  */
 export function SearchBar({
   appTitle,
   compact,
-  focusTick = 0,
   query,
   onQueryChange,
   departmentId,
@@ -106,16 +104,10 @@ export function SearchBar({
   loading,
   onSubmit,
 }: SearchBarProps) {
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
 
-  useEffect(() => {
-    if (focusTick > 0) {
-      textareaRef.current?.focus();
-    }
-  }, [focusTick]);
-
-  const activeAdvancedCount =
+  const activeOptionsCount =
+    (isTemporary ? 1 : 0) +
     (visibility === "restricted" ? 1 : 0) +
     (isPrivateEphemeral ? 1 : 0) +
     (!includeExpired ? 1 : 0);
@@ -123,20 +115,17 @@ export function SearchBar({
   return (
     <section
       className={compact ? "ask-hero-compact stack-sm" : "ask-hero-wrap honeycomb-bg"}
-      aria-label="Recherche de pairs et questions passées"
+      aria-label="Recherche de collègues et de questions passées"
     >
       {!compact ? (
         <div>
           <h1 className="ask-hero-title">
-            <ApixLogo size={34} showWordmark={false} />
+            <ApixLogo size={36} showWordmark={false} />
             <span>Qui peut vous aider aujourd&apos;hui ?</span>
           </h1>
           <p className="ask-hero-lead">
-            Décrivez votre blocage : <strong>{appTitle}</strong> vous relie aux bons collègues
-            <br />
-            <small className="muted">
-              100 % interne · sans IA générative · selon vos droits d&apos;habilitation
-            </small>
+            Décrivez votre besoin : <strong>{appTitle}</strong> vous met en relation avec les bons
+            collègues.
           </p>
         </div>
       ) : null}
@@ -149,31 +138,24 @@ export function SearchBar({
         }}
       >
         <label htmlFor="ask-prompt-input" className="sr-only">
-          Décrivez votre problème ou votre question (vers un humain interne)
+          Décrivez votre question ou votre besoin
         </label>
         <textarea
-          ref={textareaRef}
           id="ask-prompt-input"
-          className="prompt-textarea"
-          rows={compact ? 2 : 3}
-          placeholder="Ex : Comment renouveler un certificat mTLS interne sur Kubernetes ou générer un SBOM CycloneDX offline ?"
+          className={compact ? "prompt-textarea prompt-textarea-compact" : "prompt-textarea"}
+          rows={compact ? 3 : 5}
+          placeholder="Ex : Bonjour, je cherche quelqu'un qui connaît la procédure pour renouveler un certificat, ou qui peut répondre à une question RGPD…"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
-          onKeyDown={(e) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-              e.preventDefault();
-              onSubmit();
-            }
-          }}
         />
 
         {urgencyLevel === "critical" && requireReasonForCritical ? (
           <div className="mt-1 mb-0">
             <label className="field">
-              <span>Motif d&apos;urgence critique (obligatoire à l&apos;envoi)</span>
+              <span>Pourquoi est-ce urgent ? (obligatoire)</span>
               <input
                 type="text"
-                placeholder="Ex : Blocage mise en production / incident sécurité"
+                placeholder="Ex : Blocage sur une livraison client aujourd'hui"
                 value={urgencyReason}
                 onChange={(e) => onUrgencyReasonChange(e.target.value)}
               />
@@ -184,12 +166,12 @@ export function SearchBar({
         <div className="prompt-toolbar">
           <div className="prompt-chips">
             <select
-              aria-label="Filtrer par département"
+              aria-label="Filtrer par service"
               className={`prompt-chip-select ${departmentId ? "prompt-chip-select-active" : ""}`.trim()}
               value={departmentId}
               onChange={(e) => onDepartmentChange(e.target.value)}
             >
-              <option value="">Département</option>
+              <option value="">Tous les services</option>
               {departments.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
@@ -198,12 +180,12 @@ export function SearchBar({
             </select>
 
             <select
-              aria-label="Filtrer par fiche de poste"
+              aria-label="Filtrer par métier"
               className={`prompt-chip-select ${jobDescriptionId ? "prompt-chip-select-active" : ""}`.trim()}
               value={jobDescriptionId}
               onChange={(e) => onJobDescriptionChange(e.target.value)}
             >
-              <option value="">Poste</option>
+              <option value="">Tous les métiers</option>
               {jobDescriptions.map((jd) => (
                 <option key={jd.id} value={jd.id}>
                   {jd.title}
@@ -213,14 +195,14 @@ export function SearchBar({
 
             {urgencyEnabled ? (
               <select
-                aria-label="Niveau d'urgence"
+                aria-label="Niveau de priorité"
                 className={`prompt-chip-select ${urgencyLevel !== "normal" ? "prompt-chip-select-active" : ""}`.trim()}
                 value={urgencyLevel}
                 onChange={(e) => onUrgencyChange(e.target.value as UrgencyLevel)}
               >
                 {urgencyLevels.map((lvl) => (
                   <option key={lvl} value={lvl}>
-                    Urgence : {urgencyLabel(lvl)}
+                    Priorité : {urgencyLabel(lvl)}
                   </option>
                 ))}
               </select>
@@ -229,48 +211,36 @@ export function SearchBar({
             <button
               type="button"
               className="prompt-chip-toggle"
-              aria-pressed={isTemporary}
-              onClick={() => onIsTemporaryChange(!isTemporary)}
-              title={`Marquer comme question temporaire (expiration ${defaultTempDays} j)`}
-            >
-              <Icon name="clock" size={13} />
-              <span>Temporaire ({defaultTempDays} j)</span>
-            </button>
-
-            <button
-              type="button"
-              className="prompt-chip-toggle"
-              aria-expanded={showAdvanced || visibility === "restricted"}
-              aria-pressed={activeAdvancedCount > 0}
-              onClick={() => setShowAdvanced((v) => !v)}
+              aria-expanded={showOptions || visibility === "restricted"}
+              aria-pressed={activeOptionsCount > 0}
+              onClick={() => setShowOptions((v) => !v)}
             >
               <Icon name="filter" size={13} />
               <span>
-                Confidentialité{activeAdvancedCount > 0 ? ` (${activeAdvancedCount})` : ""}
+                Plus d&apos;options{activeOptionsCount > 0 ? ` (${activeOptionsCount})` : ""}
               </span>
             </button>
           </div>
 
           <button type="submit" className="primary" disabled={loading}>
             <Icon name="search" size={15} />
-            <span>{loading ? "Recherche locale…" : "Trouver un pair"}</span>
-            {!loading ? <span className="kbd">Ctrl ↵</span> : null}
+            <span>{loading ? "Recherche…" : "Rechercher"}</span>
           </button>
         </div>
 
-        {showAdvanced || visibility === "restricted" ? (
+        {showOptions || visibility === "restricted" ? (
           <div className="prompt-advanced-panel">
             {restrictedAllowed ? (
               <div className="grid-2">
                 <label className="field">
-                  <span>Confidentialité de la question enregistrée</span>
+                  <span>Qui peut voir cette question ?</span>
                   <select
                     value={visibility}
                     onChange={(e) => onVisibilityChange(e.target.value as QuestionVisibility)}
                   >
-                    <option value="public">Publique (aide les collègues)</option>
+                    <option value="public">Toute l&apos;entreprise</option>
                     <option value="restricted" disabled={securityGroups.length === 0}>
-                      Restreinte à mes groupes habilités
+                      Uniquement certains groupes
                     </option>
                   </select>
                 </label>
@@ -280,8 +250,7 @@ export function SearchBar({
             {restrictedAllowed && visibility === "restricted" ? (
               <div className="stack-xs">
                 <small>
-                  <strong>Groupes autorisés (obligatoire)</strong> — seuls les collègues membres
-                  d&apos;au moins un de ces groupes pourront voir ou recevoir la question :
+                  <strong>Groupes autorisés (obligatoire)</strong> :
                 </small>
                 <div className="row-md">
                   {securityGroups.map((g) => (
@@ -291,7 +260,7 @@ export function SearchBar({
                         checked={allowedGroupIds.includes(g.id)}
                         onChange={() => onToggleAllowedGroupId(g.id)}
                       />
-                      <span className="mono">{g.code}</span>
+                      <span>{g.name}</span>
                     </label>
                   ))}
                 </div>
@@ -302,10 +271,18 @@ export function SearchBar({
               <label className="inline-check">
                 <input
                   type="checkbox"
+                  checked={isTemporary}
+                  onChange={(e) => onIsTemporaryChange(e.target.checked)}
+                />
+                <span>Question ponctuelle (archivée après {defaultTempDays} jours)</span>
+              </label>
+              <label className="inline-check">
+                <input
+                  type="checkbox"
                   checked={isPrivateEphemeral}
                   onChange={(e) => onIsPrivateEphemeralChange(e.target.checked)}
                 />
-                <span>Éphémère privée (non indexée dans les questions similaires)</span>
+                <span>Garder privée (ne pas proposer aux autres)</span>
               </label>
               <label className="inline-check">
                 <input
@@ -313,7 +290,7 @@ export function SearchBar({
                   checked={includeExpired}
                   onChange={(e) => onIncludeExpiredChange(e.target.checked)}
                 />
-                <span>Inclure les questions expirées</span>
+                <span>Afficher aussi les anciennes questions expirées</span>
               </label>
             </div>
           </div>
@@ -322,9 +299,9 @@ export function SearchBar({
 
       <div
         className={`prompt-suggestions ${compact ? "prompt-suggestions-inline" : ""}`.trim()}
-        aria-label="Suggestions de requêtes"
+        aria-label="Exemples de questions"
       >
-        <small className="muted">Suggestions :</small>
+        <small className="muted">Exemples :</small>
         {SAMPLE_PROMPTS.map((sample) => (
           <button
             key={sample.label}

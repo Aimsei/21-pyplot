@@ -17,7 +17,7 @@ export function AdminConfigPage() {
   const { user } = useAuth();
   const config = useRuntimeConfig();
   const vm = useAdminConfig();
-  const toast = useToast();
+  const { push } = useToast();
 
   const [purgeDialogOpen, setPurgeDialogOpen] = useState(false);
   const [sortKey, setSortKey] = useState<FlowSortKey>("solicitation_count");
@@ -25,9 +25,9 @@ export function AdminConfigPage() {
 
   useEffect(() => {
     if (vm.notice) {
-      toast.push(vm.notice, "ok");
+      push(vm.notice, "ok");
     }
-  }, [vm.notice, toast]);
+  }, [vm.notice, push]);
 
   const sortedFlows = useMemo(() => {
     const raw = vm.diagnostics?.recent_department_flows ?? [];

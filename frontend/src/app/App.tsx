@@ -6,7 +6,6 @@ import { InitiativesPage } from "../features/initiatives/pages/InitiativesPage";
 import { ManagerPage } from "../features/manager_workspace/pages/ManagerPage";
 import { ProfilePage } from "../features/profile_shield/pages/ProfilePage";
 import { FeedbackPage } from "../features/rerouting_feedback/pages/FeedbackPage";
-import type { SearchLatencyMetrics } from "../shared/components/AirGappedBadge";
 import { Alert } from "../shared/components/Alert";
 import { ApixLogo } from "../shared/components/ApixLogo";
 import { ToastProvider } from "../shared/components/ToastProvider";
@@ -52,8 +51,6 @@ function AppContent() {
   } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [route, setRoute] = useState<AppRoute>(() => parseRoute(window.location.pathname));
-  const [searchMetrics, setSearchMetrics] = useState<SearchLatencyMetrics | null>(null);
-  const [promptFocusTick, setPromptFocusTick] = useState(0);
 
   const badges = useSidebarBadges(
     user?.id,
@@ -82,28 +79,11 @@ function AppContent() {
     setRoute(next);
   }, []);
 
-  const focusQuickSearch = useCallback(() => {
-    navigate("ask");
-    setPromptFocusTick((n) => n + 1);
-  }, [navigate]);
-
-  // Raccourci clavier global Ctrl+K / Cmd+K → focus immédiat sur le prompt
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        focusQuickSearch();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [focusQuickSearch]);
-
   if (cfgLoading) {
     return (
       <main className="app-main-centered stack">
         <ApixLogo size={36} />
-        <p className="muted">Chargement de la configuration runtime…</p>
+        <p className="muted">Chargement de la configuration…</p>
       </main>
     );
   }
@@ -112,7 +92,7 @@ function AppContent() {
       <main className="app-main-centered stack">
         <ApixLogo size={36} />
         <Alert tone="error">
-          Impossible de charger la configuration runtime : {cfgError ?? "indisponible"}.
+          Impossible de charger la configuration : {cfgError ?? "indisponible"}.
         </Alert>
         <div>
           <button type="button" className="primary" onClick={() => void reloadCfg()}>
@@ -157,22 +137,14 @@ function AppContent() {
       devUsers={devUsers}
       activeRoute={effectiveRoute}
       onNavigate={navigate}
-      onQuickSearch={focusQuickSearch}
       onSwitchDevUser={(uid) => void switchDevUser(uid)}
       badges={badges}
       theme={theme}
       onToggleTheme={toggleTheme}
-      searchMetrics={searchMetrics}
     >
-      {/* `key={user.id}` recharge proprement l'état filtré ACL à chaque changement d'utilisateur dev */}
+      {/* `key={user.id}` recharge proprement l'état filtré à chaque changement de profil */}
       <div key={user.id}>
-        {effectiveRoute === "ask" && (
-          <AskPage
-            onOpenFeedback={() => navigate("feedback")}
-            onSearchMetrics={setSearchMetrics}
-            focusTick={promptFocusTick}
-          />
-        )}
+        {effectiveRoute === "ask" && <AskPage onOpenFeedback={() => navigate("feedback")} />}
         {effectiveRoute === "feedback" && <FeedbackPage />}
         {effectiveRoute === "initiatives" && <InitiativesPage />}
         {effectiveRoute === "profile" && <ProfilePage />}

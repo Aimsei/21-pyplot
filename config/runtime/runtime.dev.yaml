@@ -2,7 +2,7 @@
 # Montée en lecture seule dans le conteneur backend : /app/config/runtime.yaml:ro
 
 organization:
-  name: "AéroDéfense Industries (Démo)"
+  name: "NovaTech (Démo)"
   default_locale: "fr"
   allowed_visibility_levels:
     - "public"

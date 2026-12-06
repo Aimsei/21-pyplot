@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useAuth } from "../../../app/providers/AuthProvider";
 import { useRuntimeConfig } from "../../../app/providers/RuntimeConfigProvider";
 import { Alert } from "../../../shared/components/Alert";
@@ -20,13 +20,17 @@ export function FeedbackPage() {
   const { user } = useAuth();
   const config = useRuntimeConfig();
   const fb = useFeedback();
-  const toast = useToast();
+  const { push } = useToast();
+  const lastNoticeRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (fb.notice) {
-      toast.push(fb.notice, "ok");
+    if (fb.notice && fb.notice !== lastNoticeRef.current) {
+      lastNoticeRef.current = fb.notice;
+      push(fb.notice, "ok");
+    } else if (!fb.notice) {
+      lastNoticeRef.current = null;
     }
-  }, [fb.notice, toast]);
+  }, [fb.notice, push]);
 
   if (!user) return null;
 
@@ -42,15 +46,14 @@ export function FeedbackPage() {
     <div className="stack">
       <header className="page-header">
         <div>
-          <h1>Mes échanges &amp; Rerouting</h1>
+          <h1>Mes échanges</h1>
           <p className="page-subtitle">
-            Clôturez vos questions (compte-rendu libre réservé au demandeur) ou redirigez vers le
-            bon référent en un clic. Compteurs strictement personnels.
+            Suivez vos questions, ajoutez un court résumé une fois résolues ou orientez un collègue
+            vers la bonne personne.
           </p>
         </div>
       </header>
 
-      {/* 3 cartes compteurs synthétiques strictement personnelles */}
       <section className="grid-3" aria-label="Synthèse personnelle de vos échanges">
         <div className="card-kpi">
           <span className="card-kpi-label">Ouvertes à clôturer</span>
@@ -94,7 +97,7 @@ export function FeedbackPage() {
           aria-selected={fb.tab === "solicitations"}
           onClick={() => fb.setTab("solicitations")}
         >
-          Historique sollicitations ({fb.solicitations.length})
+          Historique ({fb.solicitations.length})
         </button>
       </div>
 
@@ -143,9 +146,8 @@ export function FeedbackPage() {
       ) : (
         <div className="stack-sm">
           <Alert tone="info">
-            Vos identifiants nominatifs sont automatiquement purgés après{" "}
-            <strong>{config.solicitation_nominative_ttl_days} jours glissants</strong> (garantie
-            RGPD / accord CSE).
+            Les noms sont automatiquement anonymisés après{" "}
+            <strong>{config.solicitation_nominative_ttl_days} jours</strong> (RGPD / CSE).
           </Alert>
           <div className="card card-compact table-wrap">
             <table>
@@ -155,7 +157,7 @@ export function FeedbackPage() {
                   <th>Sens</th>
                   <th>Interlocuteur</th>
                   <th>Sujet</th>
-                  <th>Urgence</th>
+                  <th>Priorité</th>
                   <th>Canal</th>
                   <th>Statut</th>
                   <th>Utile ?</th>

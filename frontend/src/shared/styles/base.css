@@ -1312,7 +1312,7 @@ button.btn-icon {
   border: 1.5px solid var(--color-border-strong);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-4) var(--space-5);
   text-align: left;
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
@@ -1325,13 +1325,18 @@ button.btn-icon {
 .prompt-textarea {
   border: none;
   background: transparent;
-  padding: var(--space-1) 0 var(--space-2);
-  font-size: 1rem;
-  line-height: 1.5;
-  min-height: 62px;
+  padding: var(--space-2) 0 var(--space-3);
+  font-size: 1.05rem;
+  line-height: 1.55;
+  min-height: 136px;
   resize: vertical;
   width: 100%;
   color: var(--color-text);
+}
+
+.prompt-textarea-compact {
+  min-height: 88px;
+  font-size: 0.98rem;
 }
 
 .prompt-textarea:focus {

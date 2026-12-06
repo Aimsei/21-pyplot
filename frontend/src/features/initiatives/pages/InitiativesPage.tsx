@@ -46,13 +46,13 @@ export function InitiativesPage() {
   const { user } = useAuth();
   const config = useRuntimeConfig();
   const vm = useInitiatives();
-  const toast = useToast();
+  const { push } = useToast();
 
   useEffect(() => {
     if (vm.notice) {
-      toast.push(vm.notice, "ok");
+      push(vm.notice, "ok");
     }
-  }, [vm.notice, toast]);
+  }, [vm.notice, push]);
 
   if (!user) return null;
 

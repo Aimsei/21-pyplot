@@ -29,13 +29,13 @@ function LevelDots({ level }: { level: number }) {
 
 export function ProfilePage() {
   const vm = useProfile();
-  const toast = useToast();
+  const { push } = useToast();
 
   useEffect(() => {
     if (vm.notice) {
-      toast.push(vm.notice, "ok");
+      push(vm.notice, "ok");
     }
-  }, [vm.notice, toast]);
+  }, [vm.notice, push]);
 
   if (vm.loading) return <SkeletonList count={3} label="Chargement de votre profil…" />;
   if (!vm.profile) {

@@ -151,29 +151,44 @@ export function QuestionFeedbackCard({
 
           {question.reroute_count > 0 ? (
             <button type="button" className="btn-sm ghost" onClick={() => onLoadDetail(question.id)}>
-              Voir la chaîne ({question.reroute_count})
+              Voir les redirections ({question.reroute_count})
             </button>
           ) : null}
         </div>
 
-        <div className="row">
-          <button
-            type="button"
-            className={question.my_vote === true ? "primary btn-sm" : "btn-sm"}
-            onClick={() => onVote(question.id, true)}
-          >
-            <Icon name="thumbs-up" size={13} />
-            <span>Utile</span>
-          </button>
-          <button
-            type="button"
-            className={question.my_vote === false ? "danger btn-sm" : "btn-sm"}
-            onClick={() => onVote(question.id, false)}
-          >
-            <Icon name="thumbs-down" size={13} />
-            <span>Pas utile</span>
-          </button>
-        </div>
+        {/* Pas de vote Utile / Pas utile sur ses propres questions ; re-cliquer retire le vote */}
+        {!isAuthor ? (
+          <div className="row">
+            <button
+              type="button"
+              aria-pressed={question.my_vote === true}
+              title={
+                question.my_vote === true
+                  ? "Cliquer à nouveau pour retirer votre vote"
+                  : "Marquer comme utile"
+              }
+              className={question.my_vote === true ? "primary btn-sm" : "btn-sm"}
+              onClick={() => onVote(question.id, true)}
+            >
+              <Icon name="thumbs-up" size={13} />
+              <span>Utile</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={question.my_vote === false}
+              title={
+                question.my_vote === false
+                  ? "Cliquer à nouveau pour retirer votre vote"
+                  : "Marquer comme pas utile"
+              }
+              className={question.my_vote === false ? "danger btn-sm" : "btn-sm"}
+              onClick={() => onVote(question.id, false)}
+            >
+              <Icon name="thumbs-down" size={13} />
+              <span>Pas utile</span>
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {detail && detail.reroutes.length > 0 ? (

@@ -28,13 +28,13 @@ function daysUntilDate(iso: string | null): number | null {
 export function ManagerPage() {
   const config = useRuntimeConfig();
   const vm = useManagerWorkspace(config.manager_validation_required ? "ideas" : "jobs");
-  const toast = useToast();
+  const { push } = useToast();
 
   useEffect(() => {
     if (vm.notice) {
-      toast.push(vm.notice, "ok");
+      push(vm.notice, "ok");
     }
-  }, [vm.notice, toast]);
+  }, [vm.notice, push]);
 
   const [decisionComments, setDecisionComments] = useState<Record<string, string>>({});
   const [ideaSimById, setIdeaSimById] = useState<Record<string, SimilarityCheckResponse>>({});
@@ -89,7 +89,7 @@ export function ManagerPage() {
       });
       setIdeaSimById((prev) => ({ ...prev, [idea.id]: res }));
     } catch {
-      toast.push("Impossible de vérifier les doublons pour cette idée.", "error");
+      push("Impossible de vérifier les doublons pour cette idée.", "error");
     } finally {
       setSimCheckingId(null);
     }

@@ -24,11 +24,11 @@ const sampleExpert: ExpertRecommendation = {
     weighted_initiatives: 0.425,
     weighted_skills: 0.315,
     weighted_job_description: 0.075,
-    rerouting_bonus: 0.0,
+    rerouting_bonus: 0.15,
     freshness_factor: 0.99,
     smoothing_factor: 0.54,
     hierarchy_factor: 1.0,
-    formula_summary: "(0.810 + +0.000) × fraîcheur 0.99 × lissage 0.54 = 0.620",
+    formula_summary: "(0.810 + +0.150) × fraîcheur 0.99 × lissage 0.54 = 0.620",
   },
   shield: {
     load_7d: 6,
@@ -55,6 +55,17 @@ const sampleExpert: ExpertRecommendation = {
       status: null,
       visibility: null,
     },
+    {
+      source: "rerouting",
+      label: "Référente finale redirigée",
+      detail: null,
+      score: 0.15,
+      vector_score: null,
+      lexical_score: null,
+      entity_id: null,
+      status: null,
+      visibility: null,
+    },
   ],
   contact: {
     subject: "Mise en relation : PKI",
@@ -65,26 +76,27 @@ const sampleExpert: ExpertRecommendation = {
 };
 
 describe("ExpertCard", () => {
-  it("displays transparent score explanation and overload shield badge", () => {
+  it("displays simple readable reasons without scores, rerouting, ranks or white-box breakdown", () => {
     render(
       <ExpertCard
         expert={sampleExpert}
-        rank={2}
         isContactOpen={false}
         isSolicitationSaved={false}
         onRequestContact={vi.fn()}
         onToggleContact={vi.fn()}
       />,
     );
-    expect(screen.getByText(/Nadia Benali/)).toBeInTheDocument();
+    expect(screen.getByText("Nadia Benali")).toBeInTheDocument();
     expect(screen.getByText("Très sollicité cette semaine")).toBeInTheDocument();
-    expect(screen.getByText(/Infrastructure à Clés Publiques \(PKI\)/)).toBeInTheDocument();
-    // La jauge hexagonale affiche le libellé qualitatif (score 0.62 → "Moyennement pertinent")
-    expect(screen.getByText(/Moyennement pertinent/)).toBeInTheDocument();
+    expect(screen.getByText("Infrastructure à Clés Publiques (PKI)")).toBeInTheDocument();
+    expect(screen.queryByText(/Référente finale redirigée/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/90 %/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Comprendre le classement/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/#1/)).not.toBeInTheDocument();
   });
 
-  it("disables contact button when urgency matrix rejects target", () => {
-    render(
+  it("disables contact button when urgency matrix rejects target or while sending", () => {
+    const { rerender } = render(
       <ExpertCard
         expert={{
           ...sampleExpert,
@@ -94,7 +106,6 @@ describe("ExpertCard", () => {
             reason: "Écart hiérarchique trop élevé",
           },
         }}
-        rank={1}
         isContactOpen={false}
         isSolicitationSaved={false}
         onRequestContact={vi.fn()}
@@ -103,5 +114,17 @@ describe("ExpertCard", () => {
     );
     expect(screen.getByText(/Écart hiérarchique trop élevé/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Mettre en relation/ })).toBeDisabled();
+
+    rerender(
+      <ExpertCard
+        expert={sampleExpert}
+        isContactOpen={false}
+        isContacting={true}
+        isSolicitationSaved={false}
+        onRequestContact={vi.fn()}
+        onToggleContact={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: /Préparation/ })).toBeDisabled();
   });
 });

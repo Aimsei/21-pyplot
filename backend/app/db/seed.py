@@ -796,6 +796,7 @@ async def seed_database(
             job_description_id=job_ids[jcode],
             availability_status=avail,
             focus_until=(now + timedelta(days=fdays)) if fdays is not None else None,
+            last_focus_ended_at=None,
             weekly_quota_max=quota,
             is_volunteer_reviewer=vol,
             departure_date=(date.today() + timedelta(days=dep_days))

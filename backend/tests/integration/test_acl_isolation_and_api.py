@@ -887,10 +887,22 @@ async def test_question_acl_and_ephemeral_privacy(
         json={"query": "Calibration antenne ORION-SIGMA-99 sur lien satellite HELIOS"},
     )
     assert ask_claire.status_code == 200
-    assert "ORION-SIGMA-99" not in ask_claire.text
-    for exp in ask_claire.json()["experts"]:
+    ask_claire_data = ask_claire.json()
+    assert all(sq["id"] != qid for sq in ask_claire_data["similar_questions"])
+    assert "ORION-SIGMA-99" not in json.dumps(ask_claire_data["similar_questions"])
+    for exp in ask_claire_data["experts"]:
+        assert "ORION-SIGMA-99" not in json.dumps(exp["evidence"])
         if exp["email"] in ("philippe.moreau@demo.local", "marc.delacroix@demo.local"):
             assert exp["breakdown"]["rerouting_bonus"] == 0.0
+
+    # Requête proche sans le jeton secret : aucune fuite dans toute la réponse JSON sérialisée
+    ask_claire_generic = await client.post(
+        "/api/v1/search/ask",
+        headers=claire_h,
+        json={"query": "Calibration antenne sur lien satellite HELIOS"},
+    )
+    assert ask_claire_generic.status_code == 200
+    assert "ORION-SIGMA-99" not in ask_claire_generic.text
 
     # 6. Marc (habilité HELIOS) voit la question en direct ET dans les questions similaires
     assert (await client.get(f"/api/v1/questions/{qid}", headers=marc_h)).status_code == 200

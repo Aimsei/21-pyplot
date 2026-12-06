@@ -9,6 +9,7 @@ import math
 import httpx
 import pytest
 from fastapi import FastAPI
+from sqlalchemy.exc import ProgrammingError
 
 from app.core.config_runtime import RuntimeConfig
 from app.core.errors import (
@@ -235,3 +236,31 @@ async def test_error_handlers_map_domain_exceptions() -> None:
             resp = await client.get(f"/err/{code}")
             assert resp.status_code == int(code)
             assert "error" in resp.json()
+
+
+async def test_programming_error_schema_drift_returns_503() -> None:
+    app = FastAPI()
+    register_exception_handlers(app)
+
+    class _FakePgError(Exception):
+        def __init__(self, sqlstate: str) -> None:
+            super().__init__(f"pg error {sqlstate}")
+            self.sqlstate = sqlstate
+
+    @app.get("/drift/{state}")
+    async def _drift(state: str) -> None:
+        raise ProgrammingError("SELECT 1", {}, _FakePgError(state))
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://testserver",
+    ) as client:
+        for state in ("42703", "42P01"):
+            resp = await client.get(f"/drift/{state}")
+            assert resp.status_code == 503
+            body = resp.json()
+            assert body["error"]["code"] == "database_schema_outdated"
+            assert "make migrate" in body["error"]["message"]
+
+        syntax = await client.get("/drift/42601")
+        assert syntax.status_code == 500

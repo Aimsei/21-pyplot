@@ -2,8 +2,26 @@
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import ProgrammingError
+
+logger = logging.getLogger(__name__)
+
+# Codes PostgreSQL : 42P01 (undefined_table), 42703 (undefined_column)
+_SCHEMA_DRIFT_SQLSTATES = frozenset({"42P01", "42703"})
+
+
+def _extract_sqlstate(exc: ProgrammingError) -> str | None:
+    """Extrait le SQLSTATE PostgreSQL d'une ProgrammingError asyncpg/psycopg."""
+    orig = exc.orig
+    for candidate in (orig, getattr(orig, "__cause__", None)):
+        code = getattr(candidate, "sqlstate", None)
+        if isinstance(code, str):
+            return code
+    return None
 
 
 class AppError(Exception):
@@ -69,3 +87,25 @@ def register_exception_handlers(app: FastAPI) -> None:
             status_code=exc.status_code,
             content={"error": {"code": exc.code, "message": exc.message}},
         )
+
+    @app.exception_handler(ProgrammingError)
+    async def _handle_programming_error(_request: Request, exc: ProgrammingError) -> JSONResponse:
+        sqlstate = _extract_sqlstate(exc)
+        if sqlstate in _SCHEMA_DRIFT_SQLSTATES:
+            logger.warning(
+                "Schéma PostgreSQL non initialisé ou obsolète détecté",
+                extra={"structured": {"sqlstate": sqlstate}},
+            )
+            return JSONResponse(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                content={
+                    "error": {
+                        "code": "database_schema_outdated",
+                        "message": (
+                            "Schéma PostgreSQL non initialisé ou obsolète. "
+                            "Exécutez « make migrate » (alembic upgrade head)."
+                        ),
+                    }
+                },
+            )
+        raise exc

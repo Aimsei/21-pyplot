@@ -24,3 +24,5 @@ services:
       - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-DEBUG}
+      AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
+      AUTO_SEED_IF_EMPTY: ${AUTO_SEED_IF_EMPTY:-true}

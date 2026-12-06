@@ -22,6 +22,8 @@ router = APIRouter(prefix="/config", tags=["config"])
 class PublicRuntimeConfigOut(BaseModel):
     app_title: str
     app_version: str
+    embedding_provider: str
+    embedding_dimension: int
     organization_name: str
     default_locale: str
     auth_mode: str
@@ -54,6 +56,8 @@ async def get_public_config(
     return PublicRuntimeConfigOut(
         app_title=build_cfg.branding.default_app_title,
         app_version=build_cfg.app.version,
+        embedding_provider=build_cfg.embedding.provider,
+        embedding_dimension=build_cfg.embedding.dimension,
         organization_name=runtime_cfg.organization.name,
         default_locale=runtime_cfg.organization.default_locale,
         auth_mode=runtime_cfg.auth.mode,

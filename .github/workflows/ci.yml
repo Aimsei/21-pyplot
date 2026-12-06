@@ -24,6 +24,10 @@ jobs:
           curl -fsSL "https://codeload.github.com/${{ github.repository }}/tar.gz/${{ github.sha }}" -o repo.tgz
           tar -xzf repo.tgz -C "$GITHUB_WORKSPACE" --strip-components=1
           rm repo.tgz
+          # Repose un historique git minimal (gitleaks et cie en ont besoin)
+          git init -q
+          git -c user.email=ci@localhost -c user.name=ci add -A
+          git -c user.email=ci@localhost -c user.name=ci commit -qm "ci snapshot"
       - uses: astral-sh/setup-uv@v4
         with:
           enable-cache: true
@@ -46,6 +50,10 @@ jobs:
           curl -fsSL "https://codeload.github.com/${{ github.repository }}/tar.gz/${{ github.sha }}" -o repo.tgz
           tar -xzf repo.tgz -C "$GITHUB_WORKSPACE" --strip-components=1
           rm repo.tgz
+          # Repose un historique git minimal (gitleaks et cie en ont besoin)
+          git init -q
+          git -c user.email=ci@localhost -c user.name=ci add -A
+          git -c user.email=ci@localhost -c user.name=ci commit -qm "ci snapshot"
       - uses: astral-sh/setup-uv@v4
         with:
           enable-cache: true
@@ -70,6 +78,10 @@ jobs:
           curl -fsSL "https://codeload.github.com/${{ github.repository }}/tar.gz/${{ github.sha }}" -o repo.tgz
           tar -xzf repo.tgz -C "$GITHUB_WORKSPACE" --strip-components=1
           rm repo.tgz
+          # Repose un historique git minimal (gitleaks et cie en ont besoin)
+          git init -q
+          git -c user.email=ci@localhost -c user.name=ci add -A
+          git -c user.email=ci@localhost -c user.name=ci commit -qm "ci snapshot"
       - uses: astral-sh/setup-uv@v4
         with:
           enable-cache: true
@@ -94,7 +106,12 @@ jobs:
           curl -fsSL "https://codeload.github.com/${{ github.repository }}/tar.gz/${{ github.sha }}" -o repo.tgz
           tar -xzf repo.tgz -C "$GITHUB_WORKSPACE" --strip-components=1
           rm repo.tgz
-      - uses: pnpm/action-setup@v4
+          # Repose un historique git minimal (gitleaks et cie en ont besoin)
+          git init -q
+          git -c user.email=ci@localhost -c user.name=ci add -A
+          git -c user.email=ci@localhost -c user.name=ci commit -qm "ci snapshot"
+      - name: Install pnpm
+        run: corepack enable && corepack prepare pnpm@9.15.0 --activate
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -118,6 +135,10 @@ jobs:
           curl -fsSL "https://codeload.github.com/${{ github.repository }}/tar.gz/${{ github.sha }}" -o repo.tgz
           tar -xzf repo.tgz -C "$GITHUB_WORKSPACE" --strip-components=1
           rm repo.tgz
+          # Repose un historique git minimal (gitleaks et cie en ont besoin)
+          git init -q
+          git -c user.email=ci@localhost -c user.name=ci add -A
+          git -c user.email=ci@localhost -c user.name=ci commit -qm "ci snapshot"
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:

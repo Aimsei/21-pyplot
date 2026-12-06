@@ -9,8 +9,16 @@ import type {
 } from "../../../shared/types/api";
 import { feedbackService } from "../services/feedbackService";
 
+export type FeedbackTab = "mine" | "targeted" | "solicitations";
+
+function readInitialTab(): FeedbackTab {
+  const param = new URLSearchParams(window.location.search).get("tab");
+  if (param === "targeted" || param === "solicitations" || param === "mine") return param;
+  return "mine";
+}
+
 export function useFeedback() {
-  const [tab, setTab] = useState<"mine" | "targeted" | "solicitations">("mine");
+  const [tab, setTabState] = useState<FeedbackTab>(readInitialTab);
   const [myQuestions, setMyQuestions] = useState<Question[]>([]);
   const [targetedQuestions, setTargetedQuestions] = useState<Question[]>([]);
   const [solicitations, setSolicitations] = useState<Solicitation[]>([]);
@@ -19,6 +27,16 @@ export function useFeedback() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const setTab = useCallback((next: FeedbackTab) => {
+    setTabState(next);
+    const params = new URLSearchParams(window.location.search);
+    if (next === "mine") params.delete("tab");
+    else params.set("tab", next);
+    const qs = params.toString();
+    const target = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
+    window.history.replaceState(null, "", target);
+  }, []);
 
   const loadAll = useCallback(async () => {
     setLoading(true);

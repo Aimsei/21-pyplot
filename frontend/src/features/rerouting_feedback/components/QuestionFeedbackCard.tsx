@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Badge } from "../../../shared/components/Badge";
+import { Icon } from "../../../shared/components/Icon";
+import { SafeLink } from "../../../shared/components/SafeLink";
 import { formatDate, questionStatusLabel } from "../../../shared/services/formatters";
 import type { Question, QuestionDetail, UserDirectoryItem } from "../../../shared/types/api";
 import { RerouteChain } from "./RerouteChain";
@@ -49,16 +51,19 @@ export function QuestionFeedbackCard({
   const candidates = directory.filter((u) => u.id !== question.final_referent_id);
 
   return (
-    <article className="card stack">
-      <div className="row-between">
+    <article className="card stack-sm">
+      <div className="row-between-top">
         <h3>{question.question_text}</h3>
         <div className="row">
           {question.visibility === "restricted" ? (
             <Badge tone="danger">
-              Restreinte
-              {question.allowed_group_codes.length > 0
-                ? ` (${question.allowed_group_codes.join(", ")})`
-                : ""}
+              <Icon name="lock" size={12} />
+              <span>
+                Restreinte
+                {question.allowed_group_codes.length > 0
+                  ? ` (${question.allowed_group_codes.join(", ")})`
+                  : ""}
+              </span>
             </Badge>
           ) : null}
           {question.is_private_ephemeral ? <Badge tone="warn">Privée</Badge> : null}
@@ -79,52 +84,96 @@ export function QuestionFeedbackCard({
         {question.reroute_count > 0 ? ` · ${question.reroute_count} redirection(s)` : ""}
       </small>
 
-      {question.resolution_notes ? (
-        <div className="card-muted">
-          <strong>Compte-rendu libre :</strong>
-          <p>{question.resolution_notes}</p>
+      {question.resolution_notes || question.resolution_links.length > 0 ? (
+        <blockquote className="resolution-quote stack-xs">
+          <small className="muted">
+            <strong>Compte-rendu libre</strong>
+          </small>
+          {question.resolution_notes ? <p className="mb-0">{question.resolution_notes}</p> : null}
           {question.resolution_links.length > 0 ? (
-            <p className="mono">{question.resolution_links.join(" | ")}</p>
+            <ul className="clean-list">
+              {question.resolution_links.map((lnk) => (
+                <li key={lnk}>
+                  <SafeLink href={lnk} />
+                </li>
+              ))}
+            </ul>
           ) : null}
           {question.resolution_attachment_ref ? (
-            <small className="muted">Référence pièce jointe : {question.resolution_attachment_ref}</small>
+            <small className="muted">
+              Pièce jointe : <span className="mono">{question.resolution_attachment_ref}</span>
+            </small>
           ) : null}
-        </div>
+        </blockquote>
       ) : null}
 
-      <div className="row">
-        <button
-          type="button"
-          className={question.my_vote === true ? "primary" : undefined}
-          onClick={() => onVote(question.id, true)}
-        >
-          Utile
-        </button>
-        <button
-          type="button"
-          className={question.my_vote === false ? "danger" : undefined}
-          onClick={() => onVote(question.id, false)}
-        >
-          Pas utile
-        </button>
+      <div className="row-between">
+        <div className="row">
+          {isAuthor ? (
+            <button
+              type="button"
+              className="ok btn-sm"
+              onClick={() => {
+                setShowReroute(false);
+                setShowResolve((v) => !v);
+              }}
+            >
+              <Icon name="check" size={14} />
+              <span>
+                {showResolve
+                  ? "Fermer la clôture"
+                  : question.status === "resolved"
+                    ? "Modifier le compte-rendu"
+                    : "Marquer résolu"}
+              </span>
+            </button>
+          ) : null}
 
-        {isAuthor ? (
-          <button type="button" onClick={() => setShowResolve((v) => !v)}>
-            {showResolve ? "Fermer la clôture" : "Clôturer / Compte-rendu"}
-          </button>
-        ) : null}
+          {canReroute ? (
+            <button
+              type="button"
+              className={!isAuthor ? "primary btn-sm" : "btn-sm"}
+              onClick={() => {
+                setShowResolve(false);
+                setShowReroute((v) => !v);
+              }}
+            >
+              <Icon name="reroute" size={14} />
+              <span>
+                {showReroute
+                  ? "Annuler"
+                  : isAuthor
+                    ? "Pas le bon référent"
+                    : "Rediriger vers un collègue"}
+              </span>
+            </button>
+          ) : null}
 
-        {canReroute ? (
-          <button type="button" onClick={() => setShowReroute((v) => !v)}>
-            {showReroute ? "Annuler redirection" : "Mauvais référent → Rediriger"}
-          </button>
-        ) : null}
+          {question.reroute_count > 0 ? (
+            <button type="button" className="btn-sm ghost" onClick={() => onLoadDetail(question.id)}>
+              Voir la chaîne ({question.reroute_count})
+            </button>
+          ) : null}
+        </div>
 
-        {question.reroute_count > 0 ? (
-          <button type="button" onClick={() => onLoadDetail(question.id)}>
-            Voir la chaîne de rerouting ({question.reroute_count})
+        <div className="row">
+          <button
+            type="button"
+            className={question.my_vote === true ? "primary btn-sm" : "btn-sm"}
+            onClick={() => onVote(question.id, true)}
+          >
+            <Icon name="thumbs-up" size={13} />
+            <span>Utile</span>
           </button>
-        ) : null}
+          <button
+            type="button"
+            className={question.my_vote === false ? "danger btn-sm" : "btn-sm"}
+            onClick={() => onVote(question.id, false)}
+          >
+            <Icon name="thumbs-down" size={13} />
+            <span>Pas utile</span>
+          </button>
+        </div>
       </div>
 
       {detail && detail.reroutes.length > 0 ? (
@@ -139,7 +188,7 @@ export function QuestionFeedbackCard({
 
       {showResolve && isAuthor ? (
         <form
-          className="card-muted stack"
+          className="card-muted stack-sm"
           onSubmit={(e) => {
             e.preventDefault();
             onResolve(question.id, status, notes, linksRaw, attachmentRef);
@@ -169,7 +218,7 @@ export function QuestionFeedbackCard({
             />
           </label>
           <label className="field">
-            <span>Liens associés (un par ligne, ex. PR GitLab / ticket / doc)</span>
+            <span>Liens associés (un par ligne, https:// uniquement)</span>
             <textarea
               rows={2}
               value={linksRaw}
@@ -187,8 +236,11 @@ export function QuestionFeedbackCard({
             />
           </label>
           <div className="row">
-            <button type="submit" className="primary">
+            <button type="submit" className="primary btn-sm">
               Enregistrer la clôture
+            </button>
+            <button type="button" className="btn-sm" onClick={() => setShowResolve(false)}>
+              Annuler
             </button>
           </div>
         </form>
@@ -196,7 +248,7 @@ export function QuestionFeedbackCard({
 
       {showReroute && canReroute ? (
         <form
-          className="card-muted stack"
+          className="card-muted stack-sm"
           onSubmit={(e) => {
             e.preventDefault();
             onReroute(question.id, toUserId, rerouteReason);
@@ -223,12 +275,15 @@ export function QuestionFeedbackCard({
               type="text"
               value={rerouteReason}
               onChange={(e) => setRerouteReason(e.target.value)}
-              placeholder="Ex : C'est plutôt géré par l'équipe PKI"
+              placeholder="Ex : Géré plutôt par l'équipe PKI"
             />
           </label>
           <div className="row">
-            <button type="submit" className="primary">
+            <button type="submit" className="primary btn-sm">
               Confirmer la redirection
+            </button>
+            <button type="button" className="btn-sm" onClick={() => setShowReroute(false)}>
+              Annuler
             </button>
           </div>
         </form>

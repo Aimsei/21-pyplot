@@ -6,9 +6,12 @@ import { InitiativesPage } from "../features/initiatives/pages/InitiativesPage";
 import { ManagerPage } from "../features/manager_workspace/pages/ManagerPage";
 import { ProfilePage } from "../features/profile_shield/pages/ProfilePage";
 import { FeedbackPage } from "../features/rerouting_feedback/pages/FeedbackPage";
-import { Alert } from "../shared/components/Alert";
 import type { SearchLatencyMetrics } from "../shared/components/AirGappedBadge";
+import { Alert } from "../shared/components/Alert";
+import { ApixLogo } from "../shared/components/ApixLogo";
 import { ToastProvider } from "../shared/components/ToastProvider";
+import { useSidebarBadges } from "../shared/hooks/useSidebarBadges";
+import { useTheme } from "../shared/hooks/useTheme";
 import { Layout, type AppRoute } from "./Layout";
 import { AuthProvider, useAuth } from "./providers/AuthProvider";
 import {
@@ -47,8 +50,23 @@ function AppContent() {
     switchDevUser,
     refreshUser,
   } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const [route, setRoute] = useState<AppRoute>(() => parseRoute(window.location.pathname));
   const [searchMetrics, setSearchMetrics] = useState<SearchLatencyMetrics | null>(null);
+  const [promptFocusTick, setPromptFocusTick] = useState(0);
+
+  const badges = useSidebarBadges(
+    user?.id,
+    Boolean(user?.is_manager_or_admin),
+    `${user?.id ?? ""}:${route}`,
+  );
+
+  // Titre onglet navigateur piloté dynamiquement par la config build/runtime
+  useEffect(() => {
+    if (config?.app_title) {
+      document.title = `${config.app_title} — ${config.organization_name}`;
+    }
+  }, [config?.app_title, config?.organization_name]);
 
   useEffect(() => {
     const onPop = () => setRoute(parseRoute(window.location.pathname));
@@ -64,33 +82,66 @@ function AppContent() {
     setRoute(next);
   }, []);
 
+  const focusQuickSearch = useCallback(() => {
+    navigate("ask");
+    setPromptFocusTick((n) => n + 1);
+  }, [navigate]);
+
+  // Raccourci clavier global Ctrl+K / Cmd+K → focus immédiat sur le prompt
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        focusQuickSearch();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [focusQuickSearch]);
+
   if (cfgLoading) {
-    return <main className="app-main">Chargement de la configuration runtime…</main>;
+    return (
+      <main className="app-main-centered stack">
+        <ApixLogo size={36} />
+        <p className="muted">Chargement de la configuration runtime…</p>
+      </main>
+    );
   }
   if (cfgError || !config) {
     return (
-      <main className="app-main">
+      <main className="app-main-centered stack">
+        <ApixLogo size={36} />
         <Alert tone="error">
           Impossible de charger la configuration runtime : {cfgError ?? "indisponible"}.
         </Alert>
-        <button type="button" onClick={() => void reloadCfg()}>
-          Réessayer
-        </button>
+        <div>
+          <button type="button" className="primary" onClick={() => void reloadCfg()}>
+            Réessayer
+          </button>
+        </div>
       </main>
     );
   }
   if (authLoading) {
-    return <main className="app-main">Initialisation de la session…</main>;
+    return (
+      <main className="app-main-centered stack">
+        <ApixLogo title={config.app_title} subtitle={config.organization_name} size={36} />
+        <p className="muted">Initialisation de la session…</p>
+      </main>
+    );
   }
   if (authError || !user) {
     return (
-      <main className="app-main">
+      <main className="app-main-centered stack">
+        <ApixLogo title={config.app_title} subtitle={config.organization_name} size={36} />
         <Alert tone="error">
           Authentification requise ou base non initialisée : {authError ?? "utilisateur absent"}.
         </Alert>
-        <button type="button" onClick={() => void refreshUser()}>
-          Réessayer
-        </button>
+        <div>
+          <button type="button" className="primary" onClick={() => void refreshUser()}>
+            Réessayer
+          </button>
+        </div>
       </main>
     );
   }
@@ -106,7 +157,11 @@ function AppContent() {
       devUsers={devUsers}
       activeRoute={effectiveRoute}
       onNavigate={navigate}
+      onQuickSearch={focusQuickSearch}
       onSwitchDevUser={(uid) => void switchDevUser(uid)}
+      badges={badges}
+      theme={theme}
+      onToggleTheme={toggleTheme}
       searchMetrics={searchMetrics}
     >
       {/* `key={user.id}` recharge proprement l'état filtré ACL à chaque changement d'utilisateur dev */}
@@ -115,6 +170,7 @@ function AppContent() {
           <AskPage
             onOpenFeedback={() => navigate("feedback")}
             onSearchMetrics={setSearchMetrics}
+            focusTick={promptFocusTick}
           />
         )}
         {effectiveRoute === "feedback" && <FeedbackPage />}

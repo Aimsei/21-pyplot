@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../../app/providers/AuthProvider";
 import { useRuntimeConfig } from "../../../app/providers/RuntimeConfigProvider";
 import { Alert } from "../../../shared/components/Alert";
+import { AvatarHex } from "../../../shared/components/AvatarHex";
 import { Badge } from "../../../shared/components/Badge";
+import { Icon } from "../../../shared/components/Icon";
 import { getErrorMessage } from "../../../shared/services/apiClient";
-import { formatPercent } from "../../../shared/services/formatters";
+import { formatPercent, questionStatusLabel } from "../../../shared/services/formatters";
 import type { AskSearchResponse } from "../../../shared/types/api";
 import { compareAclService } from "../services/compareAclService";
 
@@ -17,8 +19,8 @@ interface CompareColumn {
 }
 
 /**
- * Mode « Double Vue ACL » (split-screen) — réservé au mode dev_local.
- * Permet de comparer côte à côte les résultats de recherche pour 2 habilitations différentes.
+ * Mode « Double Vue ACL » (split-screen) — réservé au mode `dev_local`.
+ * Prouve visuellement le pre-filtering ACL strict sur une même requête.
  */
 export function CompareAclPage() {
   const config = useRuntimeConfig();
@@ -79,7 +81,6 @@ export function CompareAclPage() {
     setLoading(false);
   }, [query, leftUserId, rightUserId, devUsers]);
 
-  // Sécurité : strictement masqué si auth_mode !== dev_local (après tous les hooks)
   if (config.auth_mode !== "dev_local") {
     return (
       <div className="stack">
@@ -94,20 +95,24 @@ export function CompareAclPage() {
     if (!col) return null;
     const hasExtendedClearance = col.groupCodes.some((g) => g !== "GRP_ALL");
     return (
-      <div className="compare-acl-col">
+      <div className="compare-acl-col stack-sm">
         <div className="compare-acl-col-header">
-          <div>
-            <strong>{col.userName}</strong>
-            <div className="row" style={{ marginTop: "2px" }}>
-              {col.groupCodes.map((g) => (
-                <Badge key={g} tone={g === "GRP_ALL" ? "neutral" : "info"}>
-                  {g}
-                </Badge>
-              ))}
+          <div className="row">
+            <AvatarHex name={col.userName} size="sm" />
+            <div className="stack-xs">
+              <strong>{col.userName}</strong>
+              <div className="row">
+                {col.groupCodes.map((g) => (
+                  <Badge key={g} tone={g === "GRP_ALL" ? "neutral" : "amber"}>
+                    <span className="mono">{g}</span>
+                  </Badge>
+                ))}
+              </div>
             </div>
           </div>
           <Badge tone={hasExtendedClearance ? "ok" : "warn"}>
-            {hasExtendedClearance ? "Habilitation étendue" : "Standard"}
+            <Icon name={hasExtendedClearance ? "lock" : "globe"} size={12} />
+            <span>{hasExtendedClearance ? "Habilitation étendue" : "Standard"}</span>
           </Badge>
         </div>
 
@@ -116,31 +121,34 @@ export function CompareAclPage() {
         {col.result ? (
           <div className="stack">
             <small className="muted">
-              {col.result.experts.length} expert(s) · {col.result.similar_questions.length} question(s)
-              similaire(s)
+              {col.result.experts.length} expert(s) · {col.result.similar_questions.length}{" "}
+              question(s) similaire(s)
             </small>
             {col.result.experts.length > 0 ? (
-              <div className="stack">
+              <div className="stack-sm">
                 <strong>Experts :</strong>
                 {col.result.experts.slice(0, 5).map((ex, idx) => (
-                  <div key={ex.user_id} className="card-muted" style={{ marginBottom: 0 }}>
+                  <div key={ex.user_id} className="card-muted stack-xs">
                     <div className="row-between">
                       <strong>
                         #{idx + 1} {ex.full_name}
                       </strong>
-                      <Badge tone="info">{formatPercent(ex.score)}</Badge>
+                      <Badge tone="info">
+                        <span className="mono">{ex.score.toFixed(3)}</span>
+                      </Badge>
                     </div>
                     <small className="muted">
                       {ex.department_name} · {ex.job_title ?? "—"}
                     </small>
                     {ex.evidence.length > 0 ? (
-                      <div className="row" style={{ marginTop: "4px", gap: "4px" }}>
+                      <div className="row mt-1">
                         {ex.evidence.slice(0, 2).map((ev, eIdx) => (
                           <Badge
                             key={`${ev.source}-${ev.label}-${eIdx}`}
                             tone={ev.visibility === "restricted" ? "danger" : "neutral"}
                           >
-                            {ev.label}
+                            {ev.visibility === "restricted" ? <Icon name="lock" size={11} /> : null}
+                            <span>{ev.label}</span>
                           </Badge>
                         ))}
                       </div>
@@ -152,14 +160,16 @@ export function CompareAclPage() {
               <p className="muted">Aucun expert trouvé.</p>
             )}
             {col.result.similar_questions.length > 0 ? (
-              <div className="stack">
+              <div className="stack-sm">
                 <strong>Questions similaires :</strong>
                 {col.result.similar_questions.slice(0, 3).map((sq) => (
-                  <div key={sq.id} className="card-muted" style={{ marginBottom: 0 }}>
+                  <div key={sq.id} className="card-muted stack-xs">
                     <small>{sq.question_text}</small>
                     <div className="row">
                       <Badge tone="neutral">{formatPercent(sq.ranking_score)}</Badge>
-                      <Badge tone={sq.status === "resolved" ? "ok" : "warn"}>{sq.status}</Badge>
+                      <Badge tone={sq.status === "resolved" ? "ok" : "warn"}>
+                        {questionStatusLabel(sq.status)}
+                      </Badge>
                     </div>
                   </div>
                 ))}
@@ -173,15 +183,26 @@ export function CompareAclPage() {
 
   return (
     <div className="stack">
-      <header>
-        <h1>⚖ Comparer 2 habilitations (Double Vue ACL)</h1>
-        <p className="muted">
-          Vue scindée côte à côte partageant une seule recherche. Prouve visuellement la non-fuite
-          ACL : un utilisateur <code>GRP_ALL</code> ne voit pas les projets restreints.
-        </p>
+      <header className="page-header">
+        <div>
+          <h1 className="row">
+            <Icon name="scale" size={24} />
+            <span>Double vue ACL (comparaison côte à côte)</span>
+          </h1>
+          <p className="page-subtitle">
+            Exécute la même requête sous deux habilitations distinctes pour vérifier l&apos;absence
+            totale de fuite d&apos;existence sur les projets et questions restreints.
+          </p>
+        </div>
       </header>
 
-      <div className="card stack">
+      <form
+        className="card stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void runCompare();
+        }}
+      >
         <label className="field">
           <span>Recherche partagée</span>
           <input
@@ -193,7 +214,7 @@ export function CompareAclPage() {
         </label>
         <div className="grid-2">
           <label className="field">
-            <span>Colonne gauche (ex. non habilitée)</span>
+            <span>Profil gauche (ex. standard)</span>
             <select value={leftUserId} onChange={(e) => setLeftUserId(e.target.value)}>
               <option value="">Choisir un utilisateur…</option>
               {devUsers.map((u) => (
@@ -204,7 +225,7 @@ export function CompareAclPage() {
             </select>
           </label>
           <label className="field">
-            <span>Colonne droite (ex. habilitée)</span>
+            <span>Profil droit (ex. habilitation étendue)</span>
             <select value={rightUserId} onChange={(e) => setRightUserId(e.target.value)}>
               <option value="">Choisir un utilisateur…</option>
               {devUsers.map((u) => (
@@ -215,20 +236,24 @@ export function CompareAclPage() {
             </select>
           </label>
         </div>
-        <button
-          type="button"
-          className="primary"
-          disabled={loading || !leftUserId || !rightUserId || query.trim().length < 2}
-          onClick={() => void runCompare()}
-        >
-          {loading ? "Comparaison en cours…" : "Lancer la comparaison"}
-        </button>
-      </div>
+        <div>
+          <button
+            type="submit"
+            className="primary"
+            disabled={loading || !leftUserId || !rightUserId || query.trim().length < 2}
+          >
+            <Icon name="scale" size={15} />
+            <span>{loading ? "Comparaison en cours…" : "Lancer la comparaison"}</span>
+          </button>
+        </div>
+      </form>
 
-      <div className="compare-acl-grid">
-        {renderColumn(left)}
-        {renderColumn(right)}
-      </div>
+      {left || right ? (
+        <div className="compare-acl-grid">
+          {renderColumn(left)}
+          {renderColumn(right)}
+        </div>
+      ) : null}
     </div>
   );
 }

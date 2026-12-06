@@ -1,19 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
 import type { SearchLatencyMetrics } from "../../../shared/components/AirGappedBadge";
 import { Alert } from "../../../shared/components/Alert";
+import { ContactModal } from "../../../shared/components/ContactModal";
+import { SkeletonList } from "../../../shared/components/Skeleton";
+import { useToast } from "../../../shared/components/ToastProvider";
+import type { ExpertRecommendation } from "../../../shared/types/api";
 import { ExpertCard } from "../components/ExpertCard";
 import { SearchBar } from "../components/SearchBar";
 import { SimilarQuestionsList } from "../components/SimilarQuestionsList";
 import { useAskSearch } from "../hooks/useAskSearch";
-import type { ExpertRecommendation } from "../../../shared/types/api";
 
 interface AskPageProps {
   onOpenFeedback: () => void;
   onSearchMetrics?: (metrics: SearchLatencyMetrics) => void;
+  focusTick?: number;
 }
 
-export function AskPage({ onOpenFeedback, onSearchMetrics }: AskPageProps) {
+export function AskPage({ onOpenFeedback, onSearchMetrics, focusTick = 0 }: AskPageProps) {
   const s = useAskSearch();
+  const toast = useToast();
   const [showRawScore, setShowRawScore] = useState(false);
   const lastSearchMs = s.lastSearchMs;
 
@@ -31,6 +36,12 @@ export function AskPage({ onOpenFeedback, onSearchMetrics }: AskPageProps) {
     s.results?.similar_questions.length,
   ]);
 
+  useEffect(() => {
+    if (s.notice) {
+      toast.push(s.notice, "ok");
+    }
+  }, [s.notice, toast]);
+
   // Tri local : score brut (sans bouclier) vs score pondéré (avec bouclier)
   const sortedExperts = useMemo(() => {
     if (!s.results) return [];
@@ -45,7 +56,7 @@ export function AskPage({ onOpenFeedback, onSearchMetrics }: AskPageProps) {
     return experts;
   }, [s.results, showRawScore]);
 
-  // Calcule le déplacement de rang entre les deux vues (positif = monte dans le classement final)
+  // Déplacement de rang entre score brut et score final (positif = monte dans le classement final)
   const rankDelta = useMemo(() => {
     if (!s.results || showRawScore) return new Map<string, number>();
     const apixOrder = s.results.experts.map((e) => e.user_id);
@@ -66,17 +77,32 @@ export function AskPage({ onOpenFeedback, onSearchMetrics }: AskPageProps) {
     return delta;
   }, [s.results, showRawScore]);
 
-  return (
-    <div className="stack">
-      <header className="honeycomb-bg" style={{ padding: "var(--space-4)", borderRadius: "var(--radius)" }}>
-        <h1>J&apos;ai une question / un problème</h1>
-        <p className="muted">
-          Moteur local de mise en relation humaine (embeddings locaux + recherche lexicale, zéro LLM
-          génératif, pre-filtering ACL strict).
-        </p>
-      </header>
+  const topScore = sortedExperts[0]?.score;
+  const activeContactExpert = useMemo(
+    () =>
+      s.activeContactTargetId && s.results
+        ? (s.results.experts.find((e) => e.user_id === s.activeContactTargetId) ?? null)
+        : null,
+    [s.activeContactTargetId, s.results],
+  );
 
+  // Premier expert non sur-sollicité pour suggestion douce d'entraide équilibrée
+  const firstAvailableAlternative = useMemo(
+    () =>
+      sortedExperts.find(
+        (e) => !e.shield.is_heavily_solicited && e.shield.effective_availability === "open",
+      ) ?? null,
+    [sortedExperts],
+  );
+
+  const hasResults = s.results !== null;
+
+  return (
+    <div className="stack-lg">
       <SearchBar
+        appTitle={s.config.app_title}
+        compact={hasResults || s.loading}
+        focusTick={focusTick}
         query={s.query}
         onQueryChange={s.setQuery}
         departmentId={s.departmentId}
@@ -106,7 +132,7 @@ export function AskPage({ onOpenFeedback, onSearchMetrics }: AskPageProps) {
         departments={s.departments}
         jobDescriptions={s.jobDescriptions}
         loading={s.loading}
-        onSubmit={() => void s.runSearch()}
+        onSubmit={(override) => void s.runSearch(override)}
       />
 
       {s.error ? <Alert tone="error">{s.error}</Alert> : null}
@@ -114,22 +140,29 @@ export function AskPage({ onOpenFeedback, onSearchMetrics }: AskPageProps) {
         <Alert tone="ok">
           <div className="row-between">
             <span>{s.notice}</span>
-            <button type="button" onClick={onOpenFeedback}>
-              Aller à Mes mises en relation →
+            <button type="button" className="btn-sm" onClick={onOpenFeedback}>
+              Aller à Mes échanges →
             </button>
           </div>
         </Alert>
       ) : null}
 
-      {s.results ? (
-        <div className="stack">
-          <small className="muted">
-            Modèle local : <span className="mono">{s.results.embedding_model}</span> ·{" "}
-            {s.results.total_candidates_evaluated} profils évalués
-            {lastSearchMs != null ? (
-              <> · analysés localement en <span className="mono">{lastSearchMs} ms</span></>
-            ) : null}
-          </small>
+      {s.loading ? (
+        <SkeletonList count={3} label="Analyse sémantique locale en cours…" />
+      ) : s.results ? (
+        <div className="stack-lg" aria-live="polite">
+          <div className="row-between">
+            <small className="muted">
+              Modèle local : <span className="mono">{s.results.embedding_model}</span> ·{" "}
+              <span className="mono">{s.results.total_candidates_evaluated}</span> profils évalués
+              {lastSearchMs != null ? (
+                <>
+                  {" "}
+                  en <span className="mono">{lastSearchMs} ms</span>
+                </>
+              ) : null}
+            </small>
+          </div>
 
           <SimilarQuestionsList
             questions={s.results.similar_questions}
@@ -139,9 +172,14 @@ export function AskPage({ onOpenFeedback, onSearchMetrics }: AskPageProps) {
 
           <section aria-labelledby="experts-heading" className="stack">
             <div className="row-between">
-              <h2 id="experts-heading">
-                2. Experts recommandés ({sortedExperts.length})
-              </h2>
+              <div className="stack-xs">
+                <h2 id="experts-heading">2. Experts recommandés ({sortedExperts.length})</h2>
+                <small className="muted">
+                  {showRawScore
+                    ? "Classement par score hybride brut × fraîcheur (sans bouclier anti-sur-sollicitation)."
+                    : "Classés par pertinence avec lissage anti-sur-sollicitation et historique de rerouting."}
+                </small>
+              </div>
               <div className="score-toggle" role="group" aria-label="Mode d'affichage du score">
                 <button
                   type="button"
@@ -159,11 +197,6 @@ export function AskPage({ onOpenFeedback, onSearchMetrics }: AskPageProps) {
                 </button>
               </div>
             </div>
-            <small className="muted">
-              {showRawScore
-                ? "Classement par score hybride brut × fraîcheur (sans bouclier anti-sur-sollicitation)."
-                : "Classés par score explicable avec lissage anti-sur-sollicitation."}
-            </small>
 
             {sortedExperts.length === 0 ? (
               <p className="card-muted muted">
@@ -172,16 +205,29 @@ export function AskPage({ onOpenFeedback, onSearchMetrics }: AskPageProps) {
             ) : (
               sortedExperts.map((expert: ExpertRecommendation, index: number) => {
                 const delta = rankDelta.get(expert.user_id) ?? 0;
+                const altName =
+                  expert.shield.is_heavily_solicited &&
+                  firstAvailableAlternative &&
+                  firstAvailableAlternative.user_id !== expert.user_id
+                    ? firstAvailableAlternative.full_name
+                    : null;
                 return (
-                  <div key={expert.user_id} className="stack" style={{ gap: "2px" }}>
+                  <div key={expert.user_id} className="stack-xs">
                     {delta !== 0 ? (
-                      <span className={`rank-move ${delta > 0 ? "rank-move-up" : "rank-move-down"}`}>
-                        {delta > 0 ? `▲ +${delta} place${delta > 1 ? "s" : ""}` : `▼ −${Math.abs(delta)} place${Math.abs(delta) > 1 ? "s" : ""} (protégée)`}
+                      <span
+                        className={`rank-move ${delta > 0 ? "rank-move-up" : "rank-move-down"}`}
+                      >
+                        {delta > 0
+                          ? `▲ +${delta} place${delta > 1 ? "s" : ""} (mis en avant par l'équité)`
+                          : `▼ −${Math.abs(delta)} place${Math.abs(delta) > 1 ? "s" : ""} (protégé par le bouclier)`}
                       </span>
                     ) : null}
                     <ExpertCard
                       expert={expert}
                       rank={index + 1}
+                      topScore={topScore}
+                      alternativeExpertName={altName}
+                      sourceWeights={s.config.scoring_source_weights}
                       isContactOpen={s.activeContactTargetId === expert.user_id}
                       isSolicitationSaved={Boolean(s.createdQuestionByTarget[expert.user_id])}
                       onRequestContact={(uid, ch) => void s.contactExpert(uid, ch)}
@@ -198,6 +244,13 @@ export function AskPage({ onOpenFeedback, onSearchMetrics }: AskPageProps) {
           </section>
         </div>
       ) : null}
+
+      <ContactModal
+        open={activeContactExpert !== null}
+        contact={activeContactExpert?.contact ?? null}
+        targetName={activeContactExpert?.full_name ?? "le collègue"}
+        onClose={() => s.setActiveContactTargetId(null)}
+      />
     </div>
   );
 }

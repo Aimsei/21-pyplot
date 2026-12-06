@@ -45,7 +45,7 @@ interface RequestOptions {
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, query, signal, devUserIdOverride } = options;
-  let url = `/api/v1${path.startsWith("/") ? path : `/${path}`}`;
+  let url = `${import.meta.env.BASE_URL}api/v1${path.startsWith("/") ? path : `/${path}`}`;
   if (query) {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query)) {

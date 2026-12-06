@@ -18,6 +18,8 @@ import {
   useRuntimeConfigState,
 } from "./providers/RuntimeConfigProvider";
 
+const BASE_PATH = import.meta.env.BASE_URL.replace(/\/$/, "");
+
 const ROUTE_PATHS: Record<AppRoute, string> = {
   ask: "/",
   feedback: "/feedback",
@@ -29,12 +31,13 @@ const ROUTE_PATHS: Record<AppRoute, string> = {
 };
 
 function parseRoute(pathname: string): AppRoute {
-  if (pathname.startsWith("/compare-acl")) return "compareAcl";
-  if (pathname.startsWith("/feedback")) return "feedback";
-  if (pathname.startsWith("/initiatives")) return "initiatives";
-  if (pathname.startsWith("/profile")) return "profile";
-  if (pathname.startsWith("/manager")) return "manager";
-  if (pathname.startsWith("/admin")) return "admin";
+  const rel = pathname.startsWith(`${BASE_PATH}/`) ? pathname.slice(BASE_PATH.length) : pathname;
+  if (rel.startsWith("/compare-acl")) return "compareAcl";
+  if (rel.startsWith("/feedback")) return "feedback";
+  if (rel.startsWith("/initiatives")) return "initiatives";
+  if (rel.startsWith("/profile")) return "profile";
+  if (rel.startsWith("/manager")) return "manager";
+  if (rel.startsWith("/admin")) return "admin";
   return "ask";
 }
 
@@ -72,7 +75,7 @@ function AppContent() {
   }, []);
 
   const navigate = useCallback((next: AppRoute) => {
-    const target = ROUTE_PATHS[next];
+    const target = `${BASE_PATH}${ROUTE_PATHS[next]}`;
     if (window.location.pathname !== target) {
       window.history.pushState(null, "", target);
     }

@@ -1,6 +1,6 @@
 # Plan d'amélioration complet — branche `test-merge`
 
-**Date :** 2026-12-06
+**Date :** 2026-12-06 (révisé après rebase sur `test-merge` @ `0d69ab8`)
 **Base :** lecture des documents du dossier `docs/` sur `test-merge` :
 `document_reference_complet.md` (spec produit & roadmap 3 phases),
 `audit_implementation.md` (Doc 1 — écart code/spec),
@@ -12,6 +12,27 @@ ainsi que `OBJECTIFS.md`, `PRODUCT.md`, `DESIGN.md`, `AGENTS.md`.
 
 **Références croisées :** les identifiants (W, C, I, S, P, M, E) renvoient aux tableaux
 des documents sources listés ci-dessus, afin de garder une traçabilité complète.
+
+---
+
+## 0. Évolutions constatées sur `test-merge` depuis la première rédaction
+
+Rebase effectué sur `0d69ab8` (« docs: aligner toute la documentation sur l'état
+réel de la branche test-merge »). Plusieurs écarts de la Vague 0 sont **déjà
+corrigés** et retirés du plan ; les points restants ont été re-vérifiés dans le code :
+
+| Écart | État sur `test-merge` @ `0d69ab8` |
+|---|---|
+| README obsolète « frontend minimaliste » (E10/W1) | ✅ corrigé — README décrit le design system Swiss + liens vers tous les docs |
+| Doc d'architecture dupliqué à la racine (E11/W1) | ✅ corrigé — `architecture_du_code_...md` supprimé, source unique dans `docs/` |
+| `docs/deploiement.md` incohérent | ✅ corrigé — réécrit avec les vraies commandes (`make dev`, compose base+dev/prod/airgapped, `export_airgapped.sh 0.1.0`) |
+| `docs/securite.md` chemins de tests erronés | ✅ corrigé — chemins réels (`tests/integration` + `tests/unit`), clés `scoring.hybrid_weights` / `scoring.source_weights` |
+| `backend/README.md` vide | ✅ corrigé — rempli (commandes, CLI, structure) |
+| CI | ➕ nouveau job `docker-build` (5 jobs : lint/typecheck, tests, sécurité, frontend, docker-build) |
+| `backend/.coverage` commité (C1/W0/E12) | ❌ toujours présent dans l'arbre |
+| Marque « Expert Finder » en dur dans `App.tsx` (C2/E9/W14) | ❌ inchangé (`frontend/src/app/App.tsx:24`) |
+| Garde-fou `dev_local` en prod (C4/W8) | ❌ `scripts/audit_config.sh` ne refuse toujours pas `dev_local` sur les profils prod/airgapped |
+| Rate limiting (C5/W4), pagination (C6/W3) | ❌ absents des endpoints de liste et de `/search/ask` |
 
 ---
 
@@ -54,8 +75,8 @@ Les écarts restants se classent en quatre familles :
 | # | Action | Détail | Source | Effort |
 |---|---|---|---|---|
 | 0.1 | Retirer `backend/.coverage` du dépôt | `git rm --cached` + `.gitignore` | C1 / E12 / W0 | XS |
-| 0.2 | Trancher la marque : **Apix** | Nom lu depuis `config.public.app_title` / build dans `App.tsx` (jamais en dur), propagation dans `package.json`, `PRODUCT.md`, README, favicon + hexagone SVG discret dans le header Swiss | C2 / E9 / W2 / W14, Doc 3 P0 | S |
-| 0.3 | Aligner la documentation | README mis à jour (décrire DESIGN.md au lieu de « frontend minimaliste »), supprimer la copie racine `architecture_du_code_...md` au profit de `docs/architecture_code_repo.md` | C3 / E10 / E11 / W1 | S |
+| 0.2 | Trancher la marque : **Apix** | Nom lu depuis `config.public.app_title` / build dans `App.tsx` (jamais en dur — toujours « Expert Finder » en dur à `App.tsx:24`), propagation dans `package.json`, `PRODUCT.md`, README, favicon + hexagone SVG discret dans le header Swiss | C2 / E9 / W2 / W14, Doc 3 P0 | S |
+| 0.3 | Finaliser la cohérence documentaire | ✅ déjà fait sur `test-merge` @ `0d69ab8` (README aligné, copie racine supprimée) — il reste à vérifier la cohérence croisée des 4 docs d'analyse (Doc 1–4) après chaque évolution de code | C3 / E10 / E11 / W1 | XS |
 | 0.4 | Verrouiller `dev_local` hors prod | `scripts/audit_config.sh` + CI refusent `auth.mode: dev_local` pour les profils prod/airgapped ; cookie `httponly` + `secure` | C4 / W8 / E8 | S |
 
 ---
@@ -139,9 +160,9 @@ Query, `services/` et contrats API inchangés.
 
 | Risque | Mitigation |
 |---|---|
-| Régression de l'isolation ACL lors des vagues 1–4 | `test_acl_isolation.py` + E2E (étape 404 HELIOS) obligatoires en CI à chaque PR |
+| Régression de l'isolation ACL lors des vagues 1–4 | tests d'isolation (`tests/integration` + `tests/unit`) + E2E (étape 404 HELIOS) obligatoires en CI à chaque PR |
 | Fuite de `dev_local` en production | audit config + CI + refus au démarrage (0.4/1.4) |
-| Divergence des copies de docs | source unique dans `docs/`, la racine ne garde que README/AGENTS/OBJECTIFS/PRODUCT/DESIGN |
+| Divergence des docs d'analyse (Doc 1–4) | ✅ racine déjà nettoyée ; re-vérifier la cohérence croisée à chaque évolution de code |
 | Saturation du moteur d'embeddings | rate limiting (1.1) avant file async (4.1) si moyens limités |
 | Dérive de marque (Apix vs Expert Finder) | décision unique en Vague 0, nom propagé depuis la config build |
 | Casse du scénario de démo | tests E2E Playwright (2.2) rejouant le Doc 4 |

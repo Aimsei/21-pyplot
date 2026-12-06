@@ -20,7 +20,7 @@ export function paternityCanonicalString(
   return `${id}|${createdBy}|${createdAt}|${title}`;
 }
 
-/** Calcule l'empreinte de paternité et retourne une version courte (8 premiers + 4 derniers caractères). */
+/** Calcule l'empreinte de paternité et retourne une version courte (4 premiers + 4 derniers caractères). */
 export async function computePaternityFingerprint(
   id: string,
   createdBy: string,

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../../app/providers/AuthProvider";
 import { useRuntimeConfig } from "../../../app/providers/RuntimeConfigProvider";
 import { Alert } from "../../../shared/components/Alert";
@@ -32,6 +32,20 @@ export function CompareAclPage() {
   const [loading, setLoading] = useState(false);
   const [left, setLeft] = useState<CompareColumn | null>(null);
   const [right, setRight] = useState<CompareColumn | null>(null);
+
+  useEffect(() => {
+    if (devUsers.length < 2) return;
+    if (!leftUserId) {
+      const standardUser =
+        devUsers.find((u) => u.group_codes.every((g) => g === "GRP_ALL")) ?? devUsers[0];
+      if (standardUser) setLeftUserId(standardUser.id);
+    }
+    if (!rightUserId) {
+      const clearedUser =
+        devUsers.find((u) => u.group_codes.some((g) => g !== "GRP_ALL")) ?? devUsers[1];
+      if (clearedUser) setRightUserId(clearedUser.id);
+    }
+  }, [devUsers, leftUserId, rightUserId]);
 
   const runCompare = useCallback(async () => {
     const q = query.trim();
@@ -76,8 +90,9 @@ export function CompareAclPage() {
     );
   }
 
-  const renderColumn = (col: CompareColumn | null, side: "left" | "right") => {
+  const renderColumn = (col: CompareColumn | null) => {
     if (!col) return null;
+    const hasExtendedClearance = col.groupCodes.some((g) => g !== "GRP_ALL");
     return (
       <div className="compare-acl-col">
         <div className="compare-acl-col-header">
@@ -91,8 +106,8 @@ export function CompareAclPage() {
               ))}
             </div>
           </div>
-          <Badge tone={side === "left" ? "warn" : "ok"}>
-            {side === "left" ? "Non habilitée" : "Habilitée"}
+          <Badge tone={hasExtendedClearance ? "ok" : "warn"}>
+            {hasExtendedClearance ? "Habilitation étendue" : "Standard"}
           </Badge>
         </div>
 
@@ -118,6 +133,18 @@ export function CompareAclPage() {
                     <small className="muted">
                       {ex.department_name} · {ex.job_title ?? "—"}
                     </small>
+                    {ex.evidence.length > 0 ? (
+                      <div className="row" style={{ marginTop: "4px", gap: "4px" }}>
+                        {ex.evidence.slice(0, 2).map((ev, eIdx) => (
+                          <Badge
+                            key={`${ev.source}-${ev.label}-${eIdx}`}
+                            tone={ev.visibility === "restricted" ? "danger" : "neutral"}
+                          >
+                            {ev.label}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -199,8 +226,8 @@ export function CompareAclPage() {
       </div>
 
       <div className="compare-acl-grid">
-        {renderColumn(left, "left")}
-        {renderColumn(right, "right")}
+        {renderColumn(left)}
+        {renderColumn(right)}
       </div>
     </div>
   );

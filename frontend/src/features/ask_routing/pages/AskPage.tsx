@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { AirGappedBadge } from "../../../shared/components/AirGappedBadge";
+import { useEffect, useMemo, useState } from "react";
+import type { SearchLatencyMetrics } from "../../../shared/components/AirGappedBadge";
 import { Alert } from "../../../shared/components/Alert";
 import { ExpertCard } from "../components/ExpertCard";
 import { SearchBar } from "../components/SearchBar";
@@ -9,14 +9,29 @@ import type { ExpertRecommendation } from "../../../shared/types/api";
 
 interface AskPageProps {
   onOpenFeedback: () => void;
+  onSearchMetrics?: (metrics: SearchLatencyMetrics) => void;
 }
 
-export function AskPage({ onOpenFeedback }: AskPageProps) {
+export function AskPage({ onOpenFeedback, onSearchMetrics }: AskPageProps) {
   const s = useAskSearch();
   const [showRawScore, setShowRawScore] = useState(false);
   const lastSearchMs = s.lastSearchMs;
 
-  // Tri local : score brut (sans bouclier) vs score Apix (avec bouclier)
+  useEffect(() => {
+    if (!onSearchMetrics || lastSearchMs == null) return;
+    onSearchMetrics({
+      lastSearchMs,
+      candidatesEvaluated: s.results?.total_candidates_evaluated ?? null,
+      questionsAnalyzed: s.results?.similar_questions.length ?? null,
+    });
+  }, [
+    onSearchMetrics,
+    lastSearchMs,
+    s.results?.total_candidates_evaluated,
+    s.results?.similar_questions.length,
+  ]);
+
+  // Tri local : score brut (sans bouclier) vs score pondéré (avec bouclier)
   const sortedExperts = useMemo(() => {
     if (!s.results) return [];
     const experts = [...s.results.experts];
@@ -30,7 +45,7 @@ export function AskPage({ onOpenFeedback }: AskPageProps) {
     return experts;
   }, [s.results, showRawScore]);
 
-  // Calcule le déplacement de rang entre les deux vues
+  // Calcule le déplacement de rang entre les deux vues (positif = monte dans le classement final)
   const rankDelta = useMemo(() => {
     if (!s.results || showRawScore) return new Map<string, number>();
     const apixOrder = s.results.experts.map((e) => e.user_id);
@@ -42,9 +57,11 @@ export function AskPage({ onOpenFeedback }: AskPageProps) {
       })
       .map((e) => e.user_id);
     const delta = new Map<string, number>();
-    rawOrder.forEach((id, idx) => {
+    rawOrder.forEach((id, rawIdx) => {
       const apixIdx = apixOrder.indexOf(id);
-      delta.set(id, apixIdx - idx); // positif = monte dans le classement Apix
+      if (apixIdx >= 0) {
+        delta.set(id, rawIdx - apixIdx);
+      }
     });
     return delta;
   }, [s.results, showRawScore]);
@@ -131,14 +148,14 @@ export function AskPage({ onOpenFeedback }: AskPageProps) {
                   aria-pressed={showRawScore}
                   onClick={() => setShowRawScore(true)}
                 >
-                  Score brut (sans Apix)
+                  Score brut (sans bouclier)
                 </button>
                 <button
                   type="button"
                   aria-pressed={!showRawScore}
                   onClick={() => setShowRawScore(false)}
                 >
-                  Score Apix (équité + rerouting)
+                  Score {s.config.app_title} (équité + rerouting)
                 </button>
               </div>
             </div>
@@ -181,12 +198,6 @@ export function AskPage({ onOpenFeedback }: AskPageProps) {
           </section>
         </div>
       ) : null}
-
-      <AirGappedBadge
-        lastSearchMs={lastSearchMs}
-        candidatesEvaluated={s.results?.total_candidates_evaluated ?? null}
-        questionsAnalyzed={s.results?.similar_questions.length ?? null}
-      />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { ManagerPage } from "../features/manager_workspace/pages/ManagerPage";
 import { ProfilePage } from "../features/profile_shield/pages/ProfilePage";
 import { FeedbackPage } from "../features/rerouting_feedback/pages/FeedbackPage";
 import { Alert } from "../shared/components/Alert";
+import type { SearchLatencyMetrics } from "../shared/components/AirGappedBadge";
 import { ToastProvider } from "../shared/components/ToastProvider";
 import { Layout, type AppRoute } from "./Layout";
 import { AuthProvider, useAuth } from "./providers/AuthProvider";
@@ -38,8 +39,16 @@ function parseRoute(pathname: string): AppRoute {
 function AppContent() {
   const { config, loading: cfgLoading, error: cfgError, reload: reloadCfg } =
     useRuntimeConfigState();
-  const { user, devUsers, loading: authLoading, error: authError, switchDevUser } = useAuth();
+  const {
+    user,
+    devUsers,
+    loading: authLoading,
+    error: authError,
+    switchDevUser,
+    refreshUser,
+  } = useAuth();
   const [route, setRoute] = useState<AppRoute>(() => parseRoute(window.location.pathname));
+  const [searchMetrics, setSearchMetrics] = useState<SearchLatencyMetrics | null>(null);
 
   useEffect(() => {
     const onPop = () => setRoute(parseRoute(window.location.pathname));
@@ -79,6 +88,9 @@ function AppContent() {
         <Alert tone="error">
           Authentification requise ou base non initialisée : {authError ?? "utilisateur absent"}.
         </Alert>
+        <button type="button" onClick={() => void refreshUser()}>
+          Réessayer
+        </button>
       </main>
     );
   }
@@ -95,10 +107,16 @@ function AppContent() {
       activeRoute={effectiveRoute}
       onNavigate={navigate}
       onSwitchDevUser={(uid) => void switchDevUser(uid)}
+      searchMetrics={searchMetrics}
     >
       {/* `key={user.id}` recharge proprement l'état filtré ACL à chaque changement d'utilisateur dev */}
       <div key={user.id}>
-        {effectiveRoute === "ask" && <AskPage onOpenFeedback={() => navigate("feedback")} />}
+        {effectiveRoute === "ask" && (
+          <AskPage
+            onOpenFeedback={() => navigate("feedback")}
+            onSearchMetrics={setSearchMetrics}
+          />
+        )}
         {effectiveRoute === "feedback" && <FeedbackPage />}
         {effectiveRoute === "initiatives" && <InitiativesPage />}
         {effectiveRoute === "profile" && <ProfilePage />}

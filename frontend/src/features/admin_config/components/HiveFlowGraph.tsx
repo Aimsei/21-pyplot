@@ -13,32 +13,24 @@ interface DepartmentFlow {
 
 interface HiveFlowGraphProps {
   flows: DepartmentFlow[];
+  /** Liste complète des départements de l'organisation (permet d'afficher les silos réels). */
+  departmentNames?: string[];
 }
 
-const DEPARTMENTS = [
-  "Cybersécurité",
-  "Systèmes Embarqués",
-  "Data & IA",
-  "Infrastructure",
-  "Qualité & Juridique",
-  "Direction",
-];
+const PALETTE = ["#1A2E4C", "#D48E15", "#2f9e44", "#475569", "#7048e8", "#c2255c", "#0b7285"];
 
-const SKILL_FILTERS = ["Toutes", "PKI", "HSM", "SBOM", "DO-178C", "ITAR", "ARINC-429"];
+function colorForDepartment(name: string, index: number): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  }
+  return PALETTE[(hash + index) % PALETTE.length] ?? "#475569";
+}
 
-const DEPT_COLORS: Record<string, string> = {
-  "Cybersécurité": "#1A2E4C",
-  "Systèmes Embarqués": "#D48E15",
-  "Data & IA": "#2f9e44",
-  "Infrastructure": "#64748B",
-  "Qualité & Juridique": "#7048e8",
-  "Direction": "#c2255c",
-};
-
-/** Retourne les coordonnées (x, y) du centre d'un hexagone dans une grille axiale. */
-function hexCenter(col: number, row: number, size: number): { x: number; y: number } {
-  const x = size * Math.sqrt(3) * (col + row / 2);
-  const y = size * 1.5 * row;
+/** Retourne les coordonnées (x, y) du centre d'un hexagone dans une grille axiale espacée. */
+function hexCenter(col: number, row: number, spacing: number): { x: number; y: number } {
+  const x = spacing * Math.sqrt(3) * (col + (row % 2) * 0.5);
+  const y = spacing * 1.55 * row;
   return { x, y };
 }
 
@@ -52,37 +44,98 @@ function hexPoints(cx: number, cy: number, size: number): string {
   return pts.join(" ");
 }
 
-/**
- * Carte SVG pure disposant les 6 départements en alvéoles hexagonales
- * avec arcs orientés reflétant les flux inter-départements.
- */
-export function HiveFlowGraph({ flows }: HiveFlowGraphProps) {
-  const [skillFilter, setSkillFilter] = useState("Toutes");
-  const [busFactorView, setBusFactorView] = useState(false);
+/** Découpe un nom de département en 1 ou 2 lignes lisibles dans une alvéole SVG. */
+function splitLabel(label: string, maxChars = 15): string[] {
+  const trimmed = label.trim();
+  if (trimmed.length <= maxChars) return [trimmed];
+  const words = trimmed.split(/\s+/);
+  let line1 = "";
+  let idx = 0;
+  while (idx < words.length) {
+    const candidate = line1 ? `${line1} ${words[idx]}` : (words[idx] ?? "");
+    if (candidate.length <= maxChars || !line1) {
+      line1 = candidate;
+      idx += 1;
+    } else {
+      break;
+    }
+  }
+  const rest = words.slice(idx).join(" ");
+  if (!rest) return [line1.slice(0, maxChars - 1) + "…"];
+  const line2 = rest.length > maxChars ? `${rest.slice(0, maxChars - 1)}…` : rest;
+  return [line1, line2];
+}
 
-  const size = 42;
-  const positions = useMemo(() => {
+/**
+ * Carte SVG pure disposant dynamiquement les départements en alvéoles hexagonales
+ * avec arcs orientés reflétant les flux inter-départements anonymisés (aucun nom hardcodé).
+ */
+export function HiveFlowGraph({ flows, departmentNames = [] }: HiveFlowGraphProps) {
+  const [skillFilter, setSkillFilter] = useState("Toutes");
+  const [concentrationView, setConcentrationView] = useState(false);
+
+  const departments = useMemo(() => {
+    const set = new Set<string>(departmentNames);
+    for (const f of flows) {
+      set.add(f.source_department_name);
+      set.add(f.target_department_name);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "fr"));
+  }, [departmentNames, flows]);
+
+  const skillFilters = useMemo(() => {
+    const set = new Set<string>();
+    for (const f of flows) {
+      if (f.skill_name) set.add(f.skill_name);
+    }
+    return ["Toutes", ...Array.from(set).sort((a, b) => a.localeCompare(b, "fr"))];
+  }, [flows]);
+
+  const activeSkillFilter = skillFilters.includes(skillFilter) ? skillFilter : "Toutes";
+
+  const hexRadius = 46;
+  const spacing = 58;
+  const cols = Math.max(2, Math.ceil(Math.sqrt(departments.length * 1.5)));
+
+  const { positions, viewBox } = useMemo(() => {
     const map = new Map<string, { x: number; y: number }>();
-    // Disposition en 2 rangées de 3
-    const layout: [number, number][] = [
-      [0, 0], [1, 0], [2, 0],
-      [0, 1], [1, 1], [2, 1],
-    ];
-    DEPARTMENTS.forEach((dept, i) => {
-      const [col, row] = layout[i] ?? [i, 0];
-      map.set(dept, hexCenter(col, row, size));
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+
+    departments.forEach((dept, i) => {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const pos = hexCenter(col, row, spacing);
+      map.set(dept, pos);
+      minX = Math.min(minX, pos.x - hexRadius);
+      maxX = Math.max(maxX, pos.x + hexRadius);
+      minY = Math.min(minY, pos.y - hexRadius);
+      maxY = Math.max(maxY, pos.y + hexRadius);
     });
-    return map;
-  }, []);
+
+    const pad = 28;
+    if (!Number.isFinite(minX)) {
+      return { positions: map, viewBox: "0 0 300 180" };
+    }
+    return {
+      positions: map,
+      viewBox: `${minX - pad} ${minY - pad} ${maxX - minX + pad * 2} ${maxY - minY + pad * 2}`,
+    };
+  }, [departments, cols]);
 
   const filteredFlows = useMemo(() => {
-    if (skillFilter === "Toutes") return flows;
-    return flows.filter((f) => f.skill_name === skillFilter);
-  }, [flows, skillFilter]);
+    if (activeSkillFilter === "Toutes") return flows;
+    return flows.filter((f) => f.skill_name === activeSkillFilter);
+  }, [flows, activeSkillFilter]);
 
   // Agrège les flux par paire (source, target)
   const aggregated = useMemo(() => {
-    const map = new Map<string, { source: string; target: string; count: number; resolved: number; rerouted: number }>();
+    const map = new Map<
+      string,
+      { source: string; target: string; count: number; resolved: number; rerouted: number }
+    >();
     for (const f of filteredFlows) {
       const key = `${f.source_department_name}→${f.target_department_name}`;
       const existing = map.get(key);
@@ -103,7 +156,7 @@ export function HiveFlowGraph({ flows }: HiveFlowGraphProps) {
     return Array.from(map.values());
   }, [filteredFlows]);
 
-  // Détecte les silos : départements sans flux entrant/sortant
+  // Détecte les silos : départements sans aucun flux entrant/sortant sur le filtre actif
   const connectedDepts = useMemo(() => {
     const set = new Set<string>();
     for (const f of aggregated) {
@@ -113,21 +166,44 @@ export function HiveFlowGraph({ flows }: HiveFlowGraphProps) {
     return set;
   }, [aggregated]);
 
-  const maxCount = Math.max(1, ...aggregated.map((f) => f.count));
+  // Indicateur réel et anonymisé de concentration : compétences orientées vers 1 seul département cible
+  const singleTargetSkillsByDept = useMemo(() => {
+    const targetsBySkill = new Map<string, Set<string>>();
+    for (const f of filteredFlows) {
+      if (!f.skill_name || f.solicitation_count <= 0) continue;
+      const set = targetsBySkill.get(f.skill_name) ?? new Set<string>();
+      set.add(f.target_department_name);
+      targetsBySkill.set(f.skill_name, set);
+    }
+    const result = new Map<string, number>();
+    for (const targets of targetsBySkill.values()) {
+      if (targets.size === 1) {
+        const onlyDept = targets.values().next().value;
+        if (onlyDept) {
+          result.set(onlyDept, (result.get(onlyDept) ?? 0) + 1);
+        }
+      }
+    }
+    return result;
+  }, [filteredFlows]);
 
-  const svgWidth = size * Math.sqrt(3) * 3.5 + size;
-  const svgHeight = size * 3 + size;
+  const totalSingleTargetSkills = useMemo(
+    () => Array.from(singleTargetSkillsByDept.values()).reduce((acc, n) => acc + n, 0),
+    [singleTargetSkillsByDept],
+  );
+
+  const maxCount = Math.max(1, ...aggregated.map((f) => f.count));
 
   return (
     <div className="stack">
       <div className="row-between">
         <div className="row">
           <strong>Filtre compétence :</strong>
-          {SKILL_FILTERS.map((sk) => (
+          {skillFilters.map((sk) => (
             <button
               key={sk}
               type="button"
-              className={skillFilter === sk ? "primary" : undefined}
+              className={activeSkillFilter === sk ? "primary" : undefined}
               style={{ fontSize: "0.8rem", padding: "0.2rem 0.5rem" }}
               onClick={() => setSkillFilter(sk)}
             >
@@ -138,128 +214,175 @@ export function HiveFlowGraph({ flows }: HiveFlowGraphProps) {
         <label className="inline-check">
           <input
             type="checkbox"
-            checked={busFactorView}
-            onChange={(e) => setBusFactorView(e.target.checked)}
+            checked={concentrationView}
+            onChange={(e) => setConcentrationView(e.target.checked)}
           />
-          <span>Vue Bus Factor</span>
+          <span>Vue concentration (mono-cible)</span>
         </label>
       </div>
 
       <div className="hive-container">
         <svg
-          viewBox={`0 0 ${svgWidth} ${svgHeight}`}
+          viewBox={viewBox}
           width="100%"
-          style={{ maxWidth: "640px", display: "block", margin: "0 auto" }}
+          style={{ maxWidth: "700px", display: "block", margin: "0 auto" }}
           role="img"
           aria-label="Graphe hexagonal des flux inter-départements"
         >
-          {/* Liens (arcs) entre hexagones */}
+          <defs>
+            <marker
+              id="hive-arrow"
+              markerWidth="7"
+              markerHeight="7"
+              refX="6"
+              refY="3.5"
+              orient="auto"
+            >
+              <path d="M0,0 L7,3.5 L0,7 Z" fill="#495057" />
+            </marker>
+          </defs>
+
+          {/* Hexagones des départements */}
+          {departments.map((dept, idx) => {
+            const pos = positions.get(dept);
+            if (!pos) return null;
+            const isSilo = !connectedDepts.has(dept);
+            const concentratedCount = singleTargetSkillsByDept.get(dept) ?? 0;
+            const isConcentrated = concentrationView && concentratedCount > 0;
+            const color = colorForDepartment(dept, idx);
+            const pts = hexPoints(pos.x, pos.y, hexRadius - 2);
+            const lines = splitLabel(dept);
+            return (
+              <g key={dept} className={`hive-hex ${isSilo ? "hive-hex-silo" : ""}`}>
+                <polygon
+                  points={pts}
+                  fill={color}
+                  fillOpacity={isSilo ? 0.14 : 0.88}
+                  stroke={isConcentrated ? "#D48E15" : isSilo ? "#adb5bd" : color}
+                  strokeWidth={isConcentrated ? 3 : isSilo ? 1.5 : 2}
+                  className={isConcentrated ? "hive-bus-factor-pulse" : undefined}
+                />
+                <text
+                  x={pos.x}
+                  y={lines.length === 1 ? pos.y + 2 : pos.y - 4}
+                  textAnchor="middle"
+                  fontSize="8.5"
+                  fill={isSilo ? "#495057" : "#fff"}
+                  fontWeight="600"
+                >
+                  {lines.map((line, lIdx) => (
+                    <tspan key={lIdx} x={pos.x} dy={lIdx === 0 ? 0 : 10}>
+                      {line}
+                    </tspan>
+                  ))}
+                </text>
+                {isSilo ? (
+                  <text
+                    x={pos.x}
+                    y={pos.y + (lines.length === 1 ? 15 : 18)}
+                    textAnchor="middle"
+                    fontSize="7.5"
+                    fill="#6c757d"
+                  >
+                    silo
+                  </text>
+                ) : null}
+                {isConcentrated ? (
+                  <text
+                    x={pos.x}
+                    y={pos.y + (lines.length === 1 ? 15 : 18)}
+                    textAnchor="middle"
+                    fontSize="7"
+                    fill="#fff3bf"
+                    fontWeight="700"
+                  >
+                    {concentratedCount} comp. mono-cible
+                  </text>
+                ) : null}
+                <title>
+                  {dept}
+                  {isSilo ? " — aucun flux sur ce filtre" : ""}
+                  {concentratedCount > 0
+                    ? ` — unique cible sur ${concentratedCount} compétence(s)`
+                    : ""}
+                </title>
+              </g>
+            );
+          })}
+
+          {/* Liens (arcs) orientés entre hexagones */}
           {aggregated.map((f, idx) => {
             const src = positions.get(f.source);
             const tgt = positions.get(f.target);
             if (!src || !tgt) return null;
-            const strokeWidth = 1 + (f.count / maxCount) * 5;
+            const strokeWidth = 1.5 + (f.count / maxCount) * 4.5;
             const resolutionRate = f.count > 0 ? f.resolved / f.count : 0;
-            // Teinte : vert (bonne résolution) → ambre (moyenne) → rouge (faible)
             const color =
               resolutionRate >= 0.66 ? "#2f9e44" : resolutionRate >= 0.33 ? "#D48E15" : "#e03131";
-            const opacity = 0.3 + (f.count / maxCount) * 0.6;
+            const opacity = 0.55 + (f.count / maxCount) * 0.4;
 
-            // Ligne avec flèche
-            const midX = (src.x + tgt.x) / 2;
-            const midY = (src.y + tgt.y) / 2 - 10;
+            if (f.source === f.target) {
+              const loopY = src.y - hexRadius;
+              return (
+                <g key={`${f.source}-${f.target}-${idx}`}>
+                  <path
+                    d={`M ${src.x - 10} ${loopY + 4} C ${src.x - 24} ${loopY - 22}, ${src.x + 24} ${loopY - 22}, ${src.x + 10} ${loopY + 4}`}
+                    fill="none"
+                    stroke={color}
+                    strokeWidth={strokeWidth}
+                    strokeOpacity={opacity}
+                    markerEnd="url(#hive-arrow)"
+                  />
+                  <title>{`Interne ${f.source} : ${f.count} sollicitation(s) · ${f.resolved} résolue(s) · ${f.rerouted} redirigée(s)`}</title>
+                </g>
+              );
+            }
+
+            const dx = tgt.x - src.x;
+            const dy = tgt.y - src.y;
+            const dist = Math.max(1, Math.hypot(dx, dy));
+            const ux = dx / dist;
+            const uy = dy / dist;
+            const edgeOffset = Math.min(hexRadius - 6, dist * 0.38);
+            const startX = src.x + ux * edgeOffset;
+            const startY = src.y + uy * edgeOffset;
+            const endX = tgt.x - ux * (edgeOffset + 4);
+            const endY = tgt.y - uy * (edgeOffset + 4);
+            // Légère courbure perpendiculaire pour séparer A→B et B→A
+            const nx = -uy;
+            const ny = ux;
+            const curve = 14;
+            const midX = (startX + endX) / 2 + nx * curve;
+            const midY = (startY + endY) / 2 + ny * curve;
+
             return (
               <g key={`${f.source}-${f.target}-${idx}`}>
                 <path
-                  d={`M ${src.x} ${src.y} Q ${midX} ${midY} ${tgt.x} ${tgt.y}`}
+                  d={`M ${startX} ${startY} Q ${midX} ${midY} ${endX} ${endY}`}
                   fill="none"
                   stroke={color}
                   strokeWidth={strokeWidth}
                   strokeOpacity={opacity}
                   markerEnd="url(#hive-arrow)"
                 />
-                <title>{`${f.source} → ${f.target} : ${f.count} sollicitations · ${f.resolved} résolues · ${f.rerouted} redirigées`}</title>
-              </g>
-            );
-          })}
-
-          {/* Définition de la flèche */}
-          <defs>
-            <marker
-              id="hive-arrow"
-              markerWidth="8"
-              markerHeight="8"
-              refX="6"
-              refY="3"
-              orient="auto"
-            >
-              <path d="M0,0 L6,3 L0,6 Z" fill="#868e96" />
-            </marker>
-          </defs>
-
-          {/* Hexagones des départements */}
-          {DEPARTMENTS.map((dept) => {
-            const pos = positions.get(dept);
-            if (!pos) return null;
-            const isSilo = !connectedDepts.has(dept);
-            const color = DEPT_COLORS[dept] ?? "#868e96";
-            const pts = hexPoints(pos.x, pos.y, size - 2);
-            return (
-              <g key={dept} className={`hive-hex ${isSilo ? "hive-hex-silo" : ""}`}>
-                <polygon
-                  points={pts}
-                  fill={color}
-                  fillOpacity={isSilo ? 0.15 : 0.85}
-                  stroke={isSilo ? "#adb5bd" : color}
-                  strokeWidth={isSilo ? 1.5 : 2}
-                  className={busFactorView ? "hive-bus-factor-pulse" : undefined}
-                />
-                <text
-                  x={pos.x}
-                  y={pos.y - 4}
-                  textAnchor="middle"
-                  fontSize="9"
-                  fill={isSilo ? "#868e96" : "#fff"}
-                  fontWeight="600"
-                >
-                  {dept}
-                </text>
-                {isSilo ? (
-                  <text
-                    x={pos.x}
-                    y={pos.y + 10}
-                    textAnchor="middle"
-                    fontSize="8"
-                    fill="#adb5bd"
-                  >
-                    silo
-                  </text>
-                ) : null}
-                {busFactorView ? (
-                  <text
-                    x={pos.x}
-                    y={pos.y + 10}
-                    textAnchor="middle"
-                    fontSize="7"
-                    fill="#fff"
-                  >
-                    BF=1
-                  </text>
-                ) : null}
-                <title>{dept}{isSilo ? " — aucune connexion sur ce filtre" : ""}</title>
+                <title>{`${f.source} → ${f.target} : ${f.count} sollicitation(s) · ${f.resolved} résolue(s) · ${f.rerouted} redirigée(s)`}</title>
               </g>
             );
           })}
         </svg>
       </div>
 
-      <div className="row">
+      <div className="row-between">
         <small className="muted">
-          Épaisseur = volume de sollicitations · Teinte = taux de résolution (vert ≥ 66 %, ambre ≥ 33
-          %, rouge &lt; 33 %)
+          {aggregated.length} lien(s) actif(s) · Épaisseur = volume · Teinte = taux de résolution
+          (vert ≥ 66 %, ambre ≥ 33 %, rouge &lt; 33 %)
         </small>
-        {busFactorView ? (
-          <Badge tone="warn">1 compétence critique à risque (Bus Factor = 1) — aucun nom exposé</Badge>
+        {concentrationView ? (
+          <Badge tone={totalSingleTargetSkills > 0 ? "warn" : "ok"}>
+            {totalSingleTargetSkills > 0
+              ? `${totalSingleTargetSkills} compétence(s) orientée(s) vers un seul département — aucun nom exposé`
+              : "Aucune concentration mono-département détectée sur ce filtre"}
+          </Badge>
         ) : null}
       </div>
     </div>

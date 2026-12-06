@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AirGappedBadge } from "../shared/components/AirGappedBadge";
+import { AirGappedBadge, type SearchLatencyMetrics } from "../shared/components/AirGappedBadge";
 import { Badge } from "../shared/components/Badge";
 import { roleLabel } from "../shared/services/formatters";
 import type { AuthenticatedUser, DevUserOption, PublicRuntimeConfig } from "../shared/types/api";
@@ -19,7 +19,21 @@ interface LayoutProps {
   activeRoute: AppRoute;
   onNavigate: (route: AppRoute) => void;
   onSwitchDevUser: (userId: string) => void;
+  searchMetrics?: SearchLatencyMetrics | null;
   children: ReactNode;
+}
+
+function formatEmbeddingLabel(provider: string, dimension: number): string {
+  switch (provider) {
+    case "fastembed":
+      return `ONNX ${dimension}d`;
+    case "sentence_transformers":
+      return `Local ${dimension}d`;
+    case "hash_local":
+      return `Hash local ${dimension}d`;
+    default:
+      return `${provider} ${dimension}d`;
+  }
 }
 
 export function Layout({
@@ -29,6 +43,7 @@ export function Layout({
   activeRoute,
   onNavigate,
   onSwitchDevUser,
+  searchMetrics,
   children,
 }: LayoutProps) {
   const navItems: NavItem[] = [
@@ -113,7 +128,16 @@ export function Layout({
       <main className="app-main">{children}</main>
 
       <footer className="app-footer">
-        <AirGappedBadge />
+        <AirGappedBadge
+          appTitle={config.app_title}
+          embeddingLabel={formatEmbeddingLabel(
+            config.embedding_provider,
+            config.embedding_dimension,
+          )}
+          lastSearchMs={searchMetrics?.lastSearchMs ?? null}
+          candidatesEvaluated={searchMetrics?.candidatesEvaluated ?? null}
+          questionsAnalyzed={searchMetrics?.questionsAnalyzed ?? null}
+        />
       </footer>
     </>
   );

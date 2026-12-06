@@ -18,6 +18,8 @@ export type InitiativeStatus =
 export interface PublicRuntimeConfig {
   app_title: string;
   app_version: string;
+  embedding_provider: string;
+  embedding_dimension: number;
   organization_name: string;
   default_locale: string;
   auth_mode: "dev_local" | "oidc";

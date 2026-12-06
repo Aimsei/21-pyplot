@@ -35,16 +35,19 @@ export function HexRadarSvg({
   synergyThreshold,
   onInspect,
 }: HexRadarSvgProps) {
-  const allMatches = [...duplicates, ...synergies];
+  const allMatches: { match: SimilarityMatch; isDuplicate: boolean }[] = [
+    ...duplicates.map((match) => ({ match, isDuplicate: true })),
+    ...synergies.map((match) => ({ match, isDuplicate: false })),
+  ];
 
-  // Positionne chaque match à r = (1 - score) * R_MAX
-  const positioned = allMatches.map((m, idx) => {
-    const r = (1 - m.similarity_score) * R_MAX;
+  // Positionne chaque match à r = (1 - score) * R_MAX (borné dans [0, 1])
+  const positioned = allMatches.map(({ match: m, isDuplicate }, idx) => {
+    const clampedScore = Math.max(0, Math.min(1, m.similarity_score));
+    const r = (1 - clampedScore) * R_MAX;
     // Angle réparti en cercle selon l'index
     const angle = (Math.PI / 180) * (60 * (idx % 6) - 90) + idx * 0.5;
     const x = CX + r * Math.cos(angle);
     const y = CY + r * Math.sin(angle);
-    const isDuplicate = m.similarity_score > duplicateThreshold;
     const isArchived = m.status === "archived";
     return { match: m, x, y, isDuplicate, isArchived };
   });

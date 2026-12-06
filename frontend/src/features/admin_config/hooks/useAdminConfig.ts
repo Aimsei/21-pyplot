@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { getErrorMessage } from "../../../shared/services/apiClient";
-import type { ActiveConfig, Diagnostics } from "../../../shared/types/api";
+import { referenceService } from "../../../shared/services/referenceService";
+import type { ActiveConfig, Department, Diagnostics } from "../../../shared/types/api";
 import { adminService } from "../services/adminService";
 
 export function useAdminConfig() {
   const [activeConfig, setActiveConfig] = useState<ActiveConfig | null>(null);
   const [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null);
+  const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -15,12 +17,14 @@ export function useAdminConfig() {
     setLoading(true);
     setError(null);
     try {
-      const [cfg, diag] = await Promise.all([
+      const [cfg, diag, depts] = await Promise.all([
         adminService.getConfig(),
         adminService.getDiagnostics(),
+        referenceService.listDepartments().catch(() => [] as Department[]),
       ]);
       setActiveConfig(cfg);
       setDiagnostics(diag);
+      setDepartments(depts);
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -69,6 +73,7 @@ export function useAdminConfig() {
   return {
     activeConfig,
     diagnostics,
+    departments,
     loading,
     busy,
     error,

@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Badge } from "../../../shared/components/Badge";
 import { formatDate } from "../../../shared/services/formatters";
 import type { RerouteStep } from "../../../shared/types/api";
@@ -63,34 +64,39 @@ export function RerouteChain({
     <div className="card-muted stack">
       <strong>Parcours de la question (chaîne de rerouting) :</strong>
       <div className="reroute-chain" role="list" aria-label="Chaîne de redirection">
-        {steps.map((step, idx) => (
-          <div key={`${step.name}-${idx}`} className="reroute-step" role="listitem">
-            <span className="avatar-hex avatar-hex-sm" aria-hidden="true">
-              {initials(step.name)}
-            </span>
-            <span className="reroute-step-name">{step.name}</span>
-            {step.dept ? <span className="reroute-step-dept">{step.dept}</span> : null}
-            {step.isFinal ? <span className="reroute-final-check" aria-label="Référent final">✓</span> : null}
-          </div>
-        ))}
-        {/* Flèches entre les étapes */}
-        {steps.slice(0, -1).map((_step, idx) => {
+        {steps.map((step, idx) => {
           const next = steps[idx + 1];
           return (
-            <div key={`arrow-${idx}`} className="reroute-arrow" aria-hidden="true">
-              <span className="reroute-arrow-line">──▶</span>
-              {next?.reason ? <span>« {next.reason} »</span> : null}
-            </div>
+            <Fragment key={`${step.name}-${idx}`}>
+              <div className="reroute-step" role="listitem">
+                <span className="avatar-hex avatar-hex-sm" aria-hidden="true">
+                  {initials(step.name)}
+                </span>
+                <span className="reroute-step-name">{step.name}</span>
+                {step.dept ? <span className="reroute-step-dept">{step.dept}</span> : null}
+                {step.isFinal ? (
+                  <span className="reroute-final-check" aria-label="Référent final">
+                    ✓
+                  </span>
+                ) : null}
+              </div>
+              {next ? (
+                <div className="reroute-arrow" aria-hidden="true">
+                  <span className="reroute-arrow-line">──▶</span>
+                  {next.reason ? <span>« {next.reason} »</span> : null}
+                </div>
+              ) : null}
+            </Fragment>
           );
         })}
       </div>
-      {reroutes.length > 0 ? (
-        <div className="reroute-saved-badge">
-          <Badge tone="ok">
-            −{savedRebounds} rebond{savedRebounds > 1 ? "s" : ""} économisé{savedRebounds > 1 ? "s" : ""} pour le prochain collègue
-          </Badge>
-        </div>
-      ) : null}
+      <div className="reroute-saved-badge">
+        <Badge tone="ok">
+          {savedRebounds > 0
+            ? `−${savedRebounds} rebond${savedRebounds > 1 ? "s" : ""} économisé${savedRebounds > 1 ? "s" : ""} pour le prochain collègue`
+            : "1 redirection mémorisée pour le prochain collègue"}
+        </Badge>
+      </div>
       <small className="muted">
         {reroutes.map((r) => formatDate(r.created_at)).join(" · ")}
       </small>

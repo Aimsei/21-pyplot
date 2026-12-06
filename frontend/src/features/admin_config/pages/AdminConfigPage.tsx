@@ -141,7 +141,10 @@ export function AdminConfigPage() {
                 Aucun agrégat calculé pour l&apos;instant (exécutez la tâche de maintenance).
               </p>
             ) : (
-              <HiveFlowGraph flows={vm.diagnostics.recent_department_flows} />
+              <HiveFlowGraph
+                flows={vm.diagnostics.recent_department_flows}
+                departmentNames={vm.departments.map((d) => d.name)}
+              />
             )}
             {vm.diagnostics.recent_department_flows.length > 0 ? (
               <details>

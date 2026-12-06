@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from typing import cast
+from typing import Any, cast
 
 from fastapi import Cookie, Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -39,6 +39,7 @@ async def get_db_session(request: Request) -> AsyncIterator[AsyncSession]:
 
 
 async def get_current_user(
+    request: Request,
     session: AsyncSession = Depends(get_db_session),
     runtime_config: RuntimeConfig = Depends(get_runtime_config),
     env: EnvSettings = Depends(get_env_settings),
@@ -47,6 +48,10 @@ async def get_current_user(
     x_dev_user_email: str | None = Header(default=None),
     dev_user_id: str | None = Cookie(default=None),
 ) -> AuthenticatedUser:
+    cached_jwks = cast(
+        list[dict[str, Any]] | None,
+        getattr(request.app.state, "oidc_jwks_keys", None),
+    )
     return await resolve_current_user(
         session,
         runtime_config,
@@ -55,6 +60,7 @@ async def get_current_user(
         dev_user_id_header=x_dev_user_id,
         dev_user_email_header=x_dev_user_email,
         dev_user_cookie=dev_user_id,
+        cached_jwks=cached_jwks,
     )
 
 

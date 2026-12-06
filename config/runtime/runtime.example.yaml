@@ -19,6 +19,9 @@ auth:
     client_id: "relations-platform"
     audience: "relations-platform"
     groups_claim: "groups"
+    # "authoritative" (recommandé prod/AD) remplace les groupes DB par ceux du jeton OIDC ;
+    # "additive" fusionne avec les groupes stockés en base.
+    groups_sync_mode: "authoritative"
     role_claim: "role"
     auto_provision_users: false
 
@@ -72,6 +75,8 @@ urgency:
 initiatives:
   # true = file de validation manager obligatoire ; false = base libre ouverte
   manager_validation_required: true
+  # true = un manager ne peut valider que les idées de son propre département (directeur/admin exemptés)
+  restrict_validation_to_same_department: false
   require_archive_reason: true
   duplicate_threshold: 0.85
   synergy_threshold: 0.70

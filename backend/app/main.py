@@ -18,6 +18,7 @@ from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.settings import EnvSettings
 from app.db.session import create_engine_and_sessionmaker
+from app.modules.auth_acl.services import parse_oidc_jwks
 from app.modules.compliance_jobs.services import run_gdpr_purge, run_maintenance_jobs
 from app.modules.embeddings_client.services import EmbeddingsPort, HttpEmbeddingsClient
 
@@ -55,8 +56,21 @@ def create_app(
     bcfg = build_config or load_build_config(env.build_config_path)
     rcfg = runtime_config or load_runtime_config(env.runtime_config_path)
 
+    if bcfg.app.environment_profile in ("prod", "airgapped") and rcfg.auth.mode == "dev_local":
+        raise RuntimeError(
+            "Configuration bloquée : auth.mode='dev_local' est interdit pour le profil "
+            f"environment_profile='{bcfg.app.environment_profile}'. Utilisez auth.mode='oidc'."
+        )
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        cached_jwks = None
+        if rcfg.auth.mode == "oidc" and env.oidc_jwks_json:
+            try:
+                cached_jwks = parse_oidc_jwks(env.oidc_jwks_json)
+            except Exception as exc:
+                raise RuntimeError("OIDC_JWKS_JSON invalide au démarrage.") from exc
+
         engine, session_factory = create_engine_and_sessionmaker(env.database_url)
         emb: EmbeddingsPort = embeddings_client or HttpEmbeddingsClient(
             base_url=env.embeddings_service_url,
@@ -66,6 +80,7 @@ def create_app(
         app.state.env_settings = env
         app.state.build_config = bcfg
         app.state.runtime_config = rcfg
+        app.state.oidc_jwks_keys = cached_jwks
         app.state.engine = engine
         app.state.session_factory = session_factory
         app.state.embeddings_client = emb

@@ -51,9 +51,9 @@ async def list_job_descriptions_public(
 @router.get("/security-groups", response_model=list[SecurityGroupOut])
 async def list_security_groups(
     session: AsyncSession = Depends(get_db_session),
-    _current_user: AuthenticatedUser = Depends(get_current_user),
+    current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> list[SecurityGroupOut]:
-    return await org_services.list_security_groups(session)
+    return await org_services.list_security_groups(session, viewer=current_user)
 
 
 @router.get("/users/directory", response_model=list[UserDirectoryItem])
@@ -61,6 +61,9 @@ async def list_directory(
     session: AsyncSession = Depends(get_db_session),
     current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> list[UserDirectoryItem]:
+    visible_gids = None if current_user.is_admin else current_user.group_ids
     return await org_services.list_user_directory(
-        session, include_groups=current_user.is_manager_or_admin
+        session,
+        include_groups=current_user.is_manager_or_admin,
+        visible_group_ids=visible_gids,
     )

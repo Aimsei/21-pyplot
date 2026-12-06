@@ -21,9 +21,38 @@ async def list_departments(session: AsyncSession) -> list[Department]:
     return list((await session.scalars(stmt)).all())
 
 
-async def list_security_groups(session: AsyncSession) -> list[SecurityGroup]:
-    stmt = select(SecurityGroup).order_by(SecurityGroup.code.asc())
+async def list_security_groups(
+    session: AsyncSession,
+    *,
+    allowed_ids: Sequence[uuid.UUID] | None = None,
+) -> list[SecurityGroup]:
+    stmt = select(SecurityGroup)
+    if allowed_ids is not None:
+        if not allowed_ids:
+            return []
+        stmt = stmt.where(SecurityGroup.id.in_(list(allowed_ids)))
+    stmt = stmt.order_by(SecurityGroup.code.asc())
     return list((await session.scalars(stmt)).all())
+
+
+async def fetch_existing_security_group_ids(
+    session: AsyncSession, group_ids: Sequence[uuid.UUID]
+) -> set[uuid.UUID]:
+    if not group_ids:
+        return set()
+    rows = (
+        await session.scalars(
+            select(SecurityGroup.id).where(SecurityGroup.id.in_(list(dict.fromkeys(group_ids))))
+        )
+    ).all()
+    return set(rows)
+
+
+async def fetch_user_group_ids(session: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
+    rows = (
+        await session.scalars(select(UserGroup.group_id).where(UserGroup.user_id == user_id))
+    ).all()
+    return list(rows)
 
 
 async def list_job_descriptions(
@@ -39,7 +68,10 @@ async def list_job_descriptions(
 
 
 async def list_directory(
-    session: AsyncSession, *, include_groups: bool = False
+    session: AsyncSession,
+    *,
+    include_groups: bool = False,
+    visible_group_ids: Sequence[uuid.UUID] | None = None,
 ) -> list[tuple[User, str, str | None, list[str]]]:
     stmt = (
         select(User, Department.name, JobDescription.title)
@@ -50,14 +82,13 @@ async def list_directory(
     )
     rows = (await session.execute(stmt)).all()
     groups_map: dict[uuid.UUID, list[str]] = {}
-    if include_groups and rows:
-        ug_rows = (
-            await session.execute(
-                select(UserGroup.user_id, SecurityGroup.code).join(
-                    SecurityGroup, SecurityGroup.id == UserGroup.group_id
-                )
-            )
-        ).all()
+    if include_groups and rows and (visible_group_ids is None or len(visible_group_ids) > 0):
+        ug_stmt = select(UserGroup.user_id, SecurityGroup.code).join(
+            SecurityGroup, SecurityGroup.id == UserGroup.group_id
+        )
+        if visible_group_ids is not None:
+            ug_stmt = ug_stmt.where(SecurityGroup.id.in_(list(visible_group_ids)))
+        ug_rows = (await session.execute(ug_stmt)).all()
         for uid, code in ug_rows:
             groups_map.setdefault(uid, []).append(code)
     return [(r[0], r[1], r[2], sorted(groups_map.get(r[0].id, []))) for r in rows]

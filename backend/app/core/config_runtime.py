@@ -52,6 +52,7 @@ class OidcSettings(BaseModel):
     client_id: str | None = None
     audience: str | None = None
     groups_claim: str = "groups"
+    groups_sync_mode: Literal["authoritative", "additive"] = "authoritative"
     role_claim: str = "role"
     auto_provision_users: bool = False
 
@@ -146,6 +147,7 @@ class InitiativesSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     manager_validation_required: bool = True
+    restrict_validation_to_same_department: bool = False
     require_archive_reason: bool = True
     duplicate_threshold: float = Field(default=0.85, gt=0.0, le=1.0)
     synergy_threshold: float = Field(default=0.70, gt=0.0, le=1.0)

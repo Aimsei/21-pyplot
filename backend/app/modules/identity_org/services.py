@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import cast
 
@@ -10,10 +11,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config_runtime import RuntimeConfig, UserRole
-from app.core.errors import ConflictError, NotFoundError
+from app.core.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from app.modules.auth_acl.models import SecurityGroup
 from app.modules.auth_acl.repositories import fetch_user_with_context
 from app.modules.auth_acl.schemas import AuthenticatedUser
+from app.modules.auth_acl.services import ROLE_HIERARCHY_RANK
 from app.modules.embeddings_client.services import EmbeddingsPort
 from app.modules.identity_org import repositories
 from app.modules.identity_org.models import Department, JobDescription, User
@@ -55,8 +57,59 @@ async def list_departments(session: AsyncSession) -> list[DepartmentOut]:
     ]
 
 
-async def list_security_groups(session: AsyncSession) -> list[SecurityGroupOut]:
-    groups = await repositories.list_security_groups(session)
+def assert_can_assign_privileges(
+    actor: AuthenticatedUser,
+    *,
+    target_user_id: uuid.UUID | None = None,
+    existing_target_role: UserRole | None = None,
+    new_role: UserRole | None = None,
+    new_hierarchy_level: int | None = None,
+    new_group_ids: Sequence[uuid.UUID] | None = None,
+) -> None:
+    """Empêche toute escalade de privilèges ou attribution de groupe non détenu (RBAC strict)."""
+    if actor.is_admin:
+        return
+
+    if (
+        target_user_id is not None
+        and target_user_id == actor.id
+        and (new_role is not None or new_hierarchy_level is not None or new_group_ids is not None)
+    ):
+        raise ForbiddenError(
+            "Vous ne pouvez pas modifier votre propre rôle, niveau hiérarchique ou vos habilitations."
+        )
+
+    if existing_target_role is not None and (
+        existing_target_role in ("admin", "director")
+        or ROLE_HIERARCHY_RANK[existing_target_role] > ROLE_HIERARCHY_RANK[actor.role]
+    ):
+        raise ForbiddenError("Seul un administrateur peut modifier ce compte.")
+
+    if new_role is not None and (
+        new_role in ("admin", "director")
+        or ROLE_HIERARCHY_RANK[new_role] > ROLE_HIERARCHY_RANK[actor.role]
+    ):
+        raise ForbiddenError(f"Vous ne pouvez pas attribuer le rôle « {new_role} ».")
+
+    if new_hierarchy_level is not None and new_hierarchy_level > actor.hierarchy_level:
+        raise ForbiddenError(
+            "Vous ne pouvez pas attribuer un niveau hiérarchique supérieur au vôtre."
+        )
+
+    if new_group_ids is not None and not (set(new_group_ids) <= set(actor.group_ids)):
+        raise ForbiddenError(
+            "Vous ne pouvez attribuer que des groupes d'habilitation auxquels vous appartenez."
+        )
+
+
+async def list_security_groups(
+    session: AsyncSession,
+    *,
+    viewer: AuthenticatedUser | None = None,
+) -> list[SecurityGroupOut]:
+    """Retourne les groupes visibles : tous pour `admin`, uniquement ses groupes sinon."""
+    allowed_ids = None if (viewer is None or viewer.is_admin) else viewer.group_ids
+    groups = await repositories.list_security_groups(session, allowed_ids=allowed_ids)
     return [
         SecurityGroupOut(id=g.id, code=g.code, name=g.name, description=g.description)
         for g in groups
@@ -159,9 +212,14 @@ async def update_job_description(
 
 
 async def list_user_directory(
-    session: AsyncSession, *, include_groups: bool = False
+    session: AsyncSession,
+    *,
+    include_groups: bool = False,
+    visible_group_ids: Sequence[uuid.UUID] | None = None,
 ) -> list[UserDirectoryItem]:
-    rows = await repositories.list_directory(session, include_groups=include_groups)
+    rows = await repositories.list_directory(
+        session, include_groups=include_groups, visible_group_ids=visible_group_ids
+    )
     return [
         UserDirectoryItem(
             id=u.id,
@@ -191,7 +249,7 @@ async def get_my_profile(
     ctx = await fetch_user_with_context(session, user_id=current_user.id)
     if ctx is None:
         raise NotFoundError("Profil utilisateur introuvable.")
-    user, dname, jtitle, groups = ctx
+    user, dname, jtitle, _groups = ctx
     now = datetime.now(UTC)
     load_7d = await get_user_7d_load(session, user.id, now)
     shield = compute_smoothing_multiplier(
@@ -221,7 +279,7 @@ async def get_my_profile(
         weekly_quota_max=user.weekly_quota_max,
         is_volunteer_reviewer=user.is_volunteer_reviewer,
         departure_date=user.departure_date,
-        group_codes=sorted(g.code for g in groups),
+        group_codes=list(current_user.group_codes),
         shield=shield,
         skills=skills,
     )
@@ -250,9 +308,32 @@ async def update_my_availability(
     return await get_my_profile(session, runtime_config, current_user)
 
 
+async def _assert_security_groups_exist(
+    session: AsyncSession, group_ids: Sequence[uuid.UUID]
+) -> None:
+    if not group_ids:
+        return
+    unique = set(group_ids)
+    found = await repositories.fetch_existing_security_group_ids(session, list(unique))
+    if found != unique:
+        raise AppError("Un ou plusieurs groupes d'habilitation sont introuvables.")
+
+
 async def onboard_user(
-    session: AsyncSession, runtime_config: RuntimeConfig, payload: OnboardUserIn
+    session: AsyncSession,
+    runtime_config: RuntimeConfig,
+    actor: AuthenticatedUser,
+    payload: OnboardUserIn,
 ) -> UserDirectoryItem:
+    dedup_group_ids = list(dict.fromkeys(payload.group_ids))
+    assert_can_assign_privileges(
+        actor,
+        new_role=payload.role,
+        new_hierarchy_level=payload.hierarchy_level,
+        new_group_ids=dedup_group_ids if payload.group_ids else None,
+    )
+    await _assert_security_groups_exist(session, dedup_group_ids)
+
     normalized_email = str(payload.email).lower().strip()
     existing = await session.scalar(select(User).where(User.email == normalized_email))
     if existing is not None:
@@ -261,6 +342,8 @@ async def onboard_user(
     dept = await session.get(Department, payload.department_id)
     if dept is None:
         raise NotFoundError("Département introuvable.")
+    if payload.manager_id is not None and await session.get(User, payload.manager_id) is None:
+        raise AppError("Manager référent introuvable.")
     jtitle: str | None = None
     if payload.job_description_id is not None:
         jd = await session.get(JobDescription, payload.job_description_id)
@@ -287,7 +370,7 @@ async def onboard_user(
     session.add(user)
     await session.flush()
 
-    gids = list(payload.group_ids)
+    gids = list(dedup_group_ids)
     if not gids:
         default_grp = await session.scalar(
             select(SecurityGroup).where(SecurityGroup.code == "GRP_ALL")
@@ -298,7 +381,10 @@ async def onboard_user(
     await session.commit()
 
     ctx = await fetch_user_with_context(session, user_id=user.id)
-    gcodes = sorted(g.code for g in ctx[3]) if ctx else []
+    visible_set = None if actor.is_admin else set(actor.group_ids)
+    gcodes = (
+        sorted(g.code for g in ctx[3] if visible_set is None or g.id in visible_set) if ctx else []
+    )
     return UserDirectoryItem(
         id=user.id,
         email=user.email,
@@ -318,16 +404,38 @@ async def onboard_user(
 
 
 async def update_user_assignment(
-    session: AsyncSession, user_id: uuid.UUID, payload: UserAssignmentUpdateIn
+    session: AsyncSession,
+    actor: AuthenticatedUser,
+    user_id: uuid.UUID,
+    payload: UserAssignmentUpdateIn,
 ) -> UserDirectoryItem:
     user = await session.get(User, user_id)
     if user is None:
         raise NotFoundError("Collaborateur introuvable.")
+
+    dedup_group_ids = (
+        list(dict.fromkeys(payload.group_ids)) if payload.group_ids is not None else None
+    )
+    assert_can_assign_privileges(
+        actor,
+        target_user_id=user.id,
+        existing_target_role=cast(UserRole, user.role),
+        new_role=payload.role,
+        new_hierarchy_level=payload.hierarchy_level,
+        new_group_ids=dedup_group_ids,
+    )
+    if dedup_group_ids is not None:
+        await _assert_security_groups_exist(session, dedup_group_ids)
+
     if payload.department_id is not None:
         if await session.get(Department, payload.department_id) is None:
             raise NotFoundError("Département introuvable.")
         user.department_id = payload.department_id
     if payload.manager_id is not None:
+        if payload.manager_id == user.id:
+            raise AppError("Un collaborateur ne peut pas être son propre manager.")
+        if await session.get(User, payload.manager_id) is None:
+            raise AppError("Manager référent introuvable.")
         user.manager_id = payload.manager_id
     if payload.job_description_id is not None:
         if await session.get(JobDescription, payload.job_description_id) is None:
@@ -341,13 +449,22 @@ async def update_user_assignment(
         user.departure_date = None
     elif payload.departure_date is not None:
         user.departure_date = payload.departure_date
-    if payload.group_ids is not None:
-        await repositories.replace_user_groups(session, user.id, payload.group_ids)
+    if dedup_group_ids is not None:
+        if actor.is_admin:
+            effective_group_ids = dedup_group_ids
+        else:
+            # Préserve les habilitations invisibles que le manager ne détient pas
+            existing_gids = await repositories.fetch_user_group_ids(session, user.id)
+            actor_gset = set(actor.group_ids)
+            hidden_existing = [gid for gid in existing_gids if gid not in actor_gset]
+            effective_group_ids = list(dict.fromkeys([*dedup_group_ids, *hidden_existing]))
+        await repositories.replace_user_groups(session, user.id, effective_group_ids)
 
     await session.commit()
     ctx = await fetch_user_with_context(session, user_id=user.id)
     assert ctx is not None
     u, dname, jtitle, groups = ctx
+    visible_set = None if actor.is_admin else set(actor.group_ids)
     return UserDirectoryItem(
         id=u.id,
         email=u.email,
@@ -362,7 +479,7 @@ async def update_user_assignment(
         availability_status=cast(AvailabilityStatus, u.availability_status),
         departure_date=u.departure_date,
         is_volunteer_reviewer=u.is_volunteer_reviewer,
-        group_codes=sorted(g.code for g in groups),
+        group_codes=sorted(g.code for g in groups if visible_set is None or g.id in visible_set),
     )
 
 

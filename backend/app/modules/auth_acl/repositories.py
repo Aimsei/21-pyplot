@@ -81,3 +81,38 @@ async def fetch_security_groups_by_codes(
         return []
     stmt = select(SecurityGroup).where(SecurityGroup.code.in_(codes))
     return list((await session.scalars(stmt)).all())
+
+
+async def auto_provision_sso_user(
+    session: AsyncSession,
+    *,
+    sso_subject: str,
+    email: str,
+    full_name: str,
+    role: str,
+    hierarchy_level: int,
+    default_weekly_quota: int,
+) -> User | None:
+    """Crée automatiquement un compte SSO si un département par défaut existe en base."""
+    dept = await session.scalar(select(Department).order_by(Department.code.asc()).limit(1))
+    if dept is None:
+        return None
+    user = User(
+        sso_subject=sso_subject,
+        email=email,
+        full_name=full_name,
+        role=role,
+        hierarchy_level=hierarchy_level,
+        department_id=dept.id,
+        weekly_quota_max=default_weekly_quota,
+        availability_status="open",
+        is_active=True,
+    )
+    session.add(user)
+    await session.flush()
+
+    default_grp = await session.scalar(select(SecurityGroup).where(SecurityGroup.code == "GRP_ALL"))
+    if default_grp is not None:
+        session.add(UserGroup(user_id=user.id, group_id=default_grp.id))
+    await session.commit()
+    return user

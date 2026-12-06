@@ -17,6 +17,7 @@ auth:
     client_id: null
     audience: null
     groups_claim: "groups"
+    groups_sync_mode: "authoritative"
     role_claim: "role"
     auto_provision_users: false
 
@@ -69,6 +70,7 @@ urgency:
 
 initiatives:
   manager_validation_required: true
+  restrict_validation_to_same_department: false
   require_archive_reason: true
   duplicate_threshold: 0.85
   synergy_threshold: 0.70

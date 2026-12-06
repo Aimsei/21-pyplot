@@ -104,6 +104,8 @@ async def list_visible_initiatives(
     session: AsyncSession,
     *,
     viewer_group_ids: Sequence[uuid.UUID],
+    viewer_id: uuid.UUID | None = None,
+    is_manager_or_admin: bool = False,
     status: str | None = None,
     department_id: uuid.UUID | None = None,
     visibility: str | None = None,
@@ -120,6 +122,16 @@ async def list_visible_initiatives(
         .outerjoin(validator, validator.id == Initiative.validated_by)
         .where(sql_visible_initiative_filter(viewer_group_ids))
     )
+    if not is_manager_or_admin:
+        if viewer_id is not None:
+            stmt = stmt.where(
+                or_(
+                    Initiative.status != "pending_validation",
+                    Initiative.created_by == viewer_id,
+                )
+            )
+        else:
+            stmt = stmt.where(Initiative.status != "pending_validation")
     if status:
         stmt = stmt.where(Initiative.status == status)
     if department_id is not None:
@@ -176,6 +188,30 @@ async def fetch_initiative_row(
 async def fetch_group_code_map(session: AsyncSession) -> dict[uuid.UUID, str]:
     rows = (await session.execute(select(SecurityGroup.id, SecurityGroup.code))).all()
     return {r[0]: r[1] for r in rows}
+
+
+async def fetch_existing_group_ids(
+    session: AsyncSession, group_ids: Sequence[uuid.UUID]
+) -> set[uuid.UUID]:
+    if not group_ids:
+        return set()
+    rows = (
+        await session.scalars(
+            select(SecurityGroup.id).where(SecurityGroup.id.in_(list(dict.fromkeys(group_ids))))
+        )
+    ).all()
+    return set(rows)
+
+
+async def fetch_existing_skill_ids(
+    session: AsyncSession, skill_ids: Sequence[uuid.UUID]
+) -> set[uuid.UUID]:
+    if not skill_ids:
+        return set()
+    rows = (
+        await session.scalars(select(Skill.id).where(Skill.id.in_(list(dict.fromkeys(skill_ids)))))
+    ).all()
+    return set(rows)
 
 
 async def fetch_skills_by_initiatives(

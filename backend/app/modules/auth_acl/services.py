@@ -17,7 +17,7 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.expression import literal
 
-from app.core.config_runtime import RuntimeConfig, UrgencyLevel, UserRole
+from app.core.config_runtime import ALL_ROLES, RuntimeConfig, UrgencyLevel, UserRole
 from app.core.errors import ForbiddenError, UnauthorizedError
 from app.core.settings import EnvSettings
 from app.modules.auth_acl import repositories
@@ -174,27 +174,78 @@ def require_roles(user: AuthenticatedUser, allowed: Sequence[UserRole]) -> None:
         raise ForbiddenError("Privilèges insuffisants pour accéder à cette ressource.")
 
 
+ROLE_HIERARCHY_RANK: dict[UserRole, int] = {
+    "intern": 1,
+    "employee": 2,
+    "expert": 3,
+    "manager": 4,
+    "director": 5,
+    "admin": 6,
+}
+
+OIDC_ALLOWED_ALGORITHMS: tuple[str, ...] = (
+    "RS256",
+    "RS384",
+    "RS512",
+    "ES256",
+    "ES384",
+    "ES512",
+)
+
+
+def parse_oidc_jwks(raw_json: str | None) -> list[dict[str, Any]] | None:
+    """Parse et valide un JWKS local (JSON) pour mise en cache au démarrage."""
+    if raw_json is None or not raw_json.strip():
+        return None
+    data = json.loads(raw_json)
+    if not isinstance(data, dict):
+        raise ValueError("OIDC_JWKS_JSON doit contenir un objet JSON avec une clé 'keys'.")
+    keys = data.get("keys")
+    if not isinstance(keys, list) or not all(isinstance(k, dict) for k in keys):
+        raise ValueError("OIDC_JWKS_JSON['keys'] doit être une liste d'objets JWK.")
+    return cast(list[dict[str, Any]], keys)
+
+
 def _decode_oidc_token_offline(
-    token: str, runtime_config: RuntimeConfig, env: EnvSettings
+    token: str,
+    runtime_config: RuntimeConfig,
+    env: EnvSettings,
+    *,
+    cached_jwks: Sequence[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Valide un JWT OIDC exclusivement à partir du JWKS local (zéro appel réseau)."""
-    if not env.oidc_jwks_json:
-        raise UnauthorizedError(
-            "OIDC_JWKS_JSON non configuré : validation hors-ligne impossible en mode air-gapped."
-        )
+    keys: Sequence[dict[str, Any]] | None = cached_jwks
+    if keys is None:
+        if not env.oidc_jwks_json:
+            raise UnauthorizedError(
+                "OIDC_JWKS_JSON non configuré : validation hors-ligne impossible en mode air-gapped."
+            )
+        try:
+            keys = parse_oidc_jwks(env.oidc_jwks_json)
+        except Exception as exc:
+            raise UnauthorizedError("JWKS local OIDC invalide.") from exc
+
+    if not keys:
+        raise UnauthorizedError("Aucune clé de signature disponible dans le JWKS local.")
+
     try:
-        jwks_data = json.loads(env.oidc_jwks_json)
         header = jwt.get_unverified_header(token)
         kid = header.get("kid")
-        keys = jwks_data.get("keys", [])
-        matching = next((k for k in keys if kid is None or k.get("kid") == kid), None)
+        if len(keys) > 1 and not kid:
+            raise UnauthorizedError(
+                "En-tête JWT 'kid' requis lorsque plusieurs clés JWKS sont configurées."
+            )
+        if kid is not None:
+            matching = next((k for k in keys if k.get("kid") == kid), None)
+        else:
+            matching = keys[0]
         if matching is None:
             raise UnauthorizedError("Clé de signature OIDC introuvable dans le JWKS local.")
-        public_key = jwt.algorithms.RSAAlgorithm.from_jwk(json.dumps(matching))
+        jwk_obj = jwt.PyJWK.from_dict(matching)
         decoded = jwt.decode(
             token,
-            key=public_key,  # type: ignore[arg-type]
-            algorithms=["RS256", "RS384", "RS512"],
+            key=jwk_obj.key,
+            algorithms=list(OIDC_ALLOWED_ALGORITHMS),
             audience=runtime_config.auth.oidc.audience or runtime_config.auth.oidc.client_id,
             issuer=runtime_config.auth.oidc.issuer_url,
         )
@@ -203,6 +254,23 @@ def _decode_oidc_token_offline(
         raise
     except Exception as exc:
         raise UnauthorizedError("Jeton OIDC invalide ou expiré.") from exc
+
+
+def _extract_role_claim(claims: dict[str, Any], role_claim: str) -> UserRole | None:
+    raw = claims.get(role_claim)
+    if isinstance(raw, str):
+        candidate = raw.strip().lower()
+        if candidate in ALL_ROLES:
+            return candidate
+    elif isinstance(raw, list):
+        valid = [
+            cast(UserRole, str(item).strip().lower())
+            for item in raw
+            if str(item).strip().lower() in ALL_ROLES
+        ]
+        if valid:
+            return max(valid, key=lambda r: ROLE_HIERARCHY_RANK[r])
+    return None
 
 
 async def resolve_current_user(
@@ -214,10 +282,13 @@ async def resolve_current_user(
     dev_user_id_header: str | None,
     dev_user_email_header: str | None,
     dev_user_cookie: str | None,
+    cached_jwks: Sequence[dict[str, Any]] | None = None,
 ) -> AuthenticatedUser:
     """Résout l'utilisateur courant selon `auth.mode` (`dev_local` ou `oidc`)."""
     ctx = None
-    extra_group_codes: list[str] = []
+    token_group_codes: list[str] = []
+    override_role: UserRole | None = None
+    replace_groups_from_token = False
 
     if runtime_config.auth.mode == "dev_local":
         raw_id = dev_user_id_header or dev_user_cookie
@@ -243,27 +314,60 @@ async def resolve_current_user(
         if not authorization_header or not authorization_header.lower().startswith("bearer "):
             raise UnauthorizedError("En-tête Authorization Bearer OIDC manquant.")
         token = authorization_header.split(" ", 1)[1].strip()
-        claims = _decode_oidc_token_offline(token, runtime_config, env)
+        claims = _decode_oidc_token_offline(token, runtime_config, env, cached_jwks=cached_jwks)
+        oidc_cfg = runtime_config.auth.oidc
         sub = claims.get("sub")
         email = claims.get("email")
+        normalized_email = str(email).lower().strip() if email else None
+        override_role = _extract_role_claim(claims, oidc_cfg.role_claim)
+
         if sub:
             ctx = await repositories.fetch_user_with_context(session, sso_subject=str(sub))
-        if ctx is None and email:
-            ctx = await repositories.fetch_user_with_context(session, email=str(email))
+        if ctx is None and normalized_email:
+            ctx = await repositories.fetch_user_with_context(session, email=normalized_email)
+        if ctx is None and oidc_cfg.auto_provision_users:
+            if not sub or not normalized_email:
+                raise UnauthorizedError(
+                    "Claims OIDC 'sub' et 'email' requis pour l'auto-provisionnement."
+                )
+            initial_role: UserRole = override_role or "employee"
+            raw_name = claims.get("name") or claims.get("preferred_username") or normalized_email
+            created_user = await repositories.auto_provision_sso_user(
+                session,
+                sso_subject=str(sub),
+                email=normalized_email,
+                full_name=str(raw_name).strip()[:160],
+                role=initial_role,
+                hierarchy_level=ROLE_HIERARCHY_RANK[initial_role],
+                default_weekly_quota=runtime_config.shield_fairness.default_weekly_quota,
+            )
+            if created_user is not None:
+                ctx = await repositories.fetch_user_with_context(session, user_id=created_user.id)
         if ctx is None:
             raise UnauthorizedError("Compte SSO non provisionné dans la plateforme.")
-        raw_groups = claims.get(runtime_config.auth.oidc.groups_claim, [])
+
+        raw_groups = claims.get(oidc_cfg.groups_claim)
         if isinstance(raw_groups, list):
-            extra_group_codes = [str(g) for g in raw_groups]
+            token_group_codes = [str(g) for g in raw_groups if str(g).strip()]
+        elif isinstance(raw_groups, str) and raw_groups.strip():
+            token_group_codes = [raw_groups.strip()]
+        replace_groups_from_token = oidc_cfg.groups_sync_mode == "authoritative"
 
     user, dept_name, job_title, groups = ctx
-    group_map = {g.id: g.code for g in groups}
-    if extra_group_codes:
-        token_groups = await repositories.fetch_security_groups_by_codes(session, extra_group_codes)
-        for tg in token_groups:
-            group_map[tg.id] = tg.code
+    if replace_groups_from_token:
+        # Mode autoritaire (défaut prod/AD) : toute révocation AD est effective immédiatement.
+        token_groups = await repositories.fetch_security_groups_by_codes(session, token_group_codes)
+        group_map: dict[uuid.UUID, str] = {tg.id: tg.code for tg in token_groups}
+    else:
+        group_map = {g.id: g.code for g in groups}
+        if token_group_codes:
+            token_groups = await repositories.fetch_security_groups_by_codes(
+                session, token_group_codes
+            )
+            for tg in token_groups:
+                group_map[tg.id] = tg.code
 
-    role = cast(UserRole, user.role)
+    role = override_role if override_role is not None else cast(UserRole, user.role)
     return AuthenticatedUser(
         id=user.id,
         email=user.email,

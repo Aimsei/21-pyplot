@@ -75,9 +75,9 @@ async def onboard_user(
     payload: OnboardUserIn,
     session: AsyncSession = Depends(get_db_session),
     runtime_cfg: RuntimeConfig = Depends(get_runtime_config),
-    _manager: AuthenticatedUser = Depends(require_manager_or_admin),
+    manager: AuthenticatedUser = Depends(require_manager_or_admin),
 ) -> UserDirectoryItem:
-    return await org_services.onboard_user(session, runtime_cfg, payload)
+    return await org_services.onboard_user(session, runtime_cfg, manager, payload)
 
 
 @router.patch("/users/{user_id}/assignment", response_model=UserDirectoryItem)
@@ -85,9 +85,9 @@ async def update_user_assignment(
     user_id: uuid.UUID,
     payload: UserAssignmentUpdateIn,
     session: AsyncSession = Depends(get_db_session),
-    _manager: AuthenticatedUser = Depends(require_manager_or_admin),
+    manager: AuthenticatedUser = Depends(require_manager_or_admin),
 ) -> UserDirectoryItem:
-    return await org_services.update_user_assignment(session, user_id, payload)
+    return await org_services.update_user_assignment(session, manager, user_id, payload)
 
 
 @router.get("/pending-ideas", response_model=list[InitiativeOut])

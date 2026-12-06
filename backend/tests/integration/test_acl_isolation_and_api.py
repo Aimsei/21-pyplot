@@ -9,6 +9,7 @@ Exécutée automatiquement lorsque `TEST_DATABASE_URL` est défini (ex: stack Do
 
 from __future__ import annotations
 
+import json
 import os
 import uuid
 from collections.abc import AsyncIterator
@@ -16,7 +17,9 @@ from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 
 import httpx
+import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
@@ -121,6 +124,7 @@ async def test_acl_isolation_restricted_and_summary_only(
     aether = next(it for it in items if it["id"] == aether_id)
     assert aether["full_description"] is None
     assert aether["is_summary_redacted"] is True
+    assert aether["allowed_group_codes"] == []
 
     # 2. Lecture directe `restricted` -> 404 (zéro fuite d'existence, pas 403)
     res_404 = await client.get(f"/api/v1/initiatives/{helios_id}", headers=claire_h)
@@ -139,7 +143,9 @@ async def test_acl_isolation_restricted_and_summary_only(
     )
     assert res_q_thomas.status_code == 200
     assert any(
-        it["id"] == aether_id and "ZIRCON-9" in (it["full_description"] or "")
+        it["id"] == aether_id
+        and "ZIRCON-9" in (it["full_description"] or "")
+        and "GRP_PROG_AETHER" in it["allowed_group_codes"]
         for it in res_q_thomas.json()
     )
 
@@ -428,3 +434,323 @@ async def test_handover_kit_respects_acl_and_merge_preserves_paternity(
     assert merged.status_code == 200
     assert "Lucas Martin" in merged.json()["co_initiators"]
     assert any(lnk["link_type"] == "merged_into" for lnk in merged.json()["links"])
+
+
+async def test_manager_cannot_escalate_to_admin_or_grant_unowned_group(
+    seeded_client: tuple[httpx.AsyncClient, str],
+) -> None:
+    client, _ = seeded_client
+    # Olivier est manager EMBED (GRP_ALL + GRP_PROG_AETHER, PAS GRP_PROG_HELIOS)
+    olivier_h = {"X-Dev-User-Email": "olivier.chevalier@demo.local"}
+    admin_h = {"X-Dev-User-Email": "admin@demo.local"}
+    grp_all = str(_uid("grp:GRP_ALL"))
+    grp_helios = str(_uid("grp:GRP_PROG_HELIOS"))
+
+    # 1. Impossible d'onboarder un admin ou director
+    res_admin = await client.post(
+        "/api/v1/manager/users",
+        headers=olivier_h,
+        json={
+            "email": "evil.admin@demo.local",
+            "full_name": "Evil Admin",
+            "role": "admin",
+            "hierarchy_level": 6,
+            "department_id": str(_uid("dept:EMBED")),
+        },
+    )
+    assert res_admin.status_code == 403
+
+    # 2. Impossible d'attribuer un niveau > au sien (olivier = 4)
+    res_lvl = await client.patch(
+        f"/api/v1/manager/users/{_uid('user:claire')}/assignment",
+        headers=olivier_h,
+        json={"hierarchy_level": 6},
+    )
+    assert res_lvl.status_code == 403
+
+    # 3. Impossible d'attribuer un groupe non détenu (GRP_PROG_HELIOS)
+    res_grp = await client.patch(
+        f"/api/v1/manager/users/{_uid('user:claire')}/assignment",
+        headers=olivier_h,
+        json={"group_ids": [grp_all, grp_helios]},
+    )
+    assert res_grp.status_code == 403
+
+    # 4. Auto-modification de ses propres privilèges bloquée
+    res_self = await client.patch(
+        f"/api/v1/manager/users/{_uid('user:mgr_embed')}/assignment",
+        headers=olivier_h,
+        json={"group_ids": [grp_all]},
+    )
+    assert res_self.status_code == 403
+
+    # 5. Impossible de modifier un compte admin
+    res_edit_admin = await client.patch(
+        f"/api/v1/manager/users/{_uid('user:admin')}/assignment",
+        headers=olivier_h,
+        json={"role": "employee"},
+    )
+    assert res_edit_admin.status_code == 403
+
+    # 6. Modifier les groupes visibles de Marc ne supprime PAS son habilitation cachée HELIOS
+    res_marc_upd = await client.patch(
+        f"/api/v1/manager/users/{_uid('user:marc')}/assignment",
+        headers=olivier_h,
+        json={"group_ids": [grp_all]},
+    )
+    assert res_marc_upd.status_code == 200
+    assert "GRP_PROG_HELIOS" not in res_marc_upd.json()["group_codes"]
+    marc_helios = await client.get(
+        f"/api/v1/initiatives/{_uid('init:init_helios')}",
+        headers={"X-Dev-User-Email": "marc.delacroix@demo.local"},
+    )
+    assert marc_helios.status_code == 200
+
+    # 7. Admin : UUID de groupe inexistant -> 400 propre (pas 500)
+    res_bad_gid = await client.patch(
+        f"/api/v1/manager/users/{_uid('user:claire')}/assignment",
+        headers=admin_h,
+        json={"group_ids": [str(uuid.uuid4())]},
+    )
+    assert res_bad_gid.status_code == 400
+
+
+async def test_non_cleared_user_cannot_enumerate_restricted_security_groups(
+    seeded_client: tuple[httpx.AsyncClient, str],
+) -> None:
+    client, _ = seeded_client
+    claire_groups = await client.get(
+        "/api/v1/security-groups",
+        headers={"X-Dev-User-Email": "claire.dubois@demo.local"},
+    )
+    assert claire_groups.status_code == 200
+    assert [g["code"] for g in claire_groups.json()] == ["GRP_ALL"]
+
+    olivier_h = {"X-Dev-User-Email": "olivier.chevalier@demo.local"}
+    olivier_groups = await client.get("/api/v1/security-groups", headers=olivier_h)
+    assert olivier_groups.status_code == 200
+    olivier_codes = {g["code"] for g in olivier_groups.json()}
+    assert "GRP_PROG_HELIOS" not in olivier_codes
+    assert "GRP_PROG_AETHER" in olivier_codes
+
+    # L'annuaire manager ne divulgue pas non plus GRP_PROG_HELIOS à Olivier
+    olivier_dir = await client.get("/api/v1/users/directory", headers=olivier_h)
+    assert olivier_dir.status_code == 200
+    assert "GRP_PROG_HELIOS" not in olivier_dir.text
+
+    # Admin voit tous les groupes
+    admin_groups = await client.get(
+        "/api/v1/security-groups",
+        headers={"X-Dev-User-Email": "admin@demo.local"},
+    )
+    assert admin_groups.status_code == 200
+    assert "GRP_PROG_HELIOS" in {g["code"] for g in admin_groups.json()}
+
+
+async def test_author_cannot_bypass_pending_validation_via_patch(
+    seeded_client: tuple[httpx.AsyncClient, str],
+    build_config_light: BuildConfig,
+    runtime_config_dev: RuntimeConfig,
+) -> None:
+    client, db_url = seeded_client
+    claire_h = {"X-Dev-User-Email": "claire.dubois@demo.local"}
+    lucas_h = {"X-Dev-User-Email": "lucas.martin@demo.local"}
+    helene_h = {"X-Dev-User-Email": "helene.garnier@demo.local"}
+    olivier_h = {"X-Dev-User-Email": "olivier.chevalier@demo.local"}
+
+    # 1. Non-manager ne peut pas créer directement un projet `deployed`
+    bad_create = await client.post(
+        "/api/v1/initiatives",
+        headers=claire_h,
+        json={
+            "title": "Tentative lancement direct sans validation",
+            "public_summary": "Un salarié ne doit pas pouvoir créer directement un projet déployé.",
+            "status": "deployed",
+        },
+    )
+    assert bad_create.status_code == 403
+
+    # 2. Skill UUID inconnu -> 400 propre
+    bad_skill = await client.post(
+        "/api/v1/initiatives",
+        headers=claire_h,
+        json={
+            "title": "Idée avec compétence inconnue",
+            "public_summary": "Vérification du retour HTTP 400 sur skill_id inexistant.",
+            "status": "idea",
+            "skill_ids": [str(uuid.uuid4())],
+        },
+    )
+    assert bad_skill.status_code == 400
+
+    # 3. Claire crée une idée -> `pending_validation`
+    created = await client.post(
+        "/api/v1/initiatives",
+        headers=claire_h,
+        json={
+            "title": "Idée en attente garde-fou PATCH",
+            "public_summary": "Vérifie qu'un auteur ne peut pas s'auto-valider via PATCH.",
+            "status": "idea",
+        },
+    )
+    assert created.status_code == 201
+    iid = created.json()["id"]
+    assert created.json()["status"] == "pending_validation"
+
+    # 4. PATCH par Claire vers `deployed` ou `idea` -> 403
+    assert (
+        await client.patch(f"/api/v1/initiatives/{iid}", headers=claire_h, json={"status": "idea"})
+    ).status_code == 403
+    assert (
+        await client.patch(
+            f"/api/v1/initiatives/{iid}", headers=claire_h, json={"status": "deployed"}
+        )
+    ).status_code == 403
+
+    # 5. Lucas (tiers non-manager) ne voit PAS l'idée pending_validation de Claire (liste ni détail)
+    lucas_list = await client.get("/api/v1/initiatives", headers=lucas_h)
+    assert all(it["id"] != iid for it in lucas_list.json())
+    assert (await client.get(f"/api/v1/initiatives/{iid}", headers=lucas_h)).status_code == 404
+
+    # Mais Claire la voit bien dans sa liste
+    claire_list = await client.get("/api/v1/initiatives", headers=claire_h)
+    assert any(it["id"] == iid for it in claire_list.json())
+
+    # 6. Manager non habilité AETHER ne peut pas écraser `full_description` de summary_only
+    aether_id = str(_uid("init:init_aether"))
+    assert (
+        await client.patch(
+            f"/api/v1/initiatives/{aether_id}",
+            headers=helene_h,
+            json={"full_description": "Écrasement non autorisé"},
+        )
+    ).status_code == 403
+
+    # 7. Validation manager d'une initiative NON `pending_validation` -> 409 Conflict
+    assert (
+        await client.post(
+            f"/api/v1/manager/initiatives/{_uid('init:init_sbom')}/decision",
+            headers=helene_h,
+            json={"decision": "approve_scoping"},
+        )
+    ).status_code == 409
+
+    # 8. Option runtime `restrict_validation_to_same_department=True` bloque manager autre dept
+    raw = deepcopy(runtime_config_dev.model_dump())
+    raw["initiatives"]["restrict_validation_to_same_department"] = True
+    dept_cfg = RuntimeConfig.model_validate(raw)
+    emb = LocalHashEmbeddingsClient(expected_dimension=build_config_light.embedding.dimension)
+    dept_app = create_app(
+        env_settings=EnvSettings(database_url=db_url),
+        build_config=build_config_light,
+        runtime_config=dept_cfg,
+        embeddings_client=emb,
+        enable_scheduler=False,
+    )
+    async with (
+        dept_app.router.lifespan_context(dept_app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=dept_app), base_url="http://testserver"
+        ) as dept_client,
+    ):
+        # Idée de Claire (dept DATA) : Olivier (EMBED) refusé (403), Valérie (DATA) acceptée (200)
+        assert (
+            await dept_client.post(
+                f"/api/v1/manager/initiatives/{iid}/decision",
+                headers=olivier_h,
+                json={"decision": "approve_idea"},
+            )
+        ).status_code == 403
+        assert (
+            await dept_client.post(
+                f"/api/v1/manager/initiatives/{iid}/decision",
+                headers={"X-Dev-User-Email": "valerie.renaud@demo.local"},
+                json={"decision": "approve_idea", "comment": "Validée DATA"},
+            )
+        ).status_code == 200
+
+
+async def test_oidc_group_revocation_immediately_blocks_restricted_initiative(
+    seeded_client: tuple[httpx.AsyncClient, str],
+    build_config_light: BuildConfig,
+    runtime_config_dev: RuntimeConfig,
+) -> None:
+    _, db_url = seeded_client
+    ec_priv = ec.generate_private_key(ec.SECP256R1())
+    ec_jwk = json.loads(jwt.algorithms.ECAlgorithm.to_jwk(ec_priv.public_key()))
+    ec_jwk["kid"] = "apix-ec-1"
+    jwks_json = json.dumps({"keys": [ec_jwk]})
+
+    raw = deepcopy(runtime_config_dev.model_dump())
+    raw["auth"]["mode"] = "oidc"
+    raw["auth"]["dev_default_user_email"] = None
+    raw["auth"]["oidc"]["issuer_url"] = "https://sso.internal.demo/realms/apix"
+    raw["auth"]["oidc"]["client_id"] = "apix-web"
+    raw["auth"]["oidc"]["audience"] = "apix-web"
+    raw["auth"]["oidc"]["groups_sync_mode"] = "authoritative"
+    raw["auth"]["oidc"]["auto_provision_users"] = True
+    oidc_cfg = RuntimeConfig.model_validate(raw)
+
+    emb = LocalHashEmbeddingsClient(expected_dimension=build_config_light.embedding.dimension)
+    oidc_app = create_app(
+        env_settings=EnvSettings(database_url=db_url, oidc_jwks_json=jwks_json),
+        build_config=build_config_light,
+        runtime_config=oidc_cfg,
+        embeddings_client=emb,
+        enable_scheduler=False,
+    )
+    now = datetime.now(UTC)
+    helios_id = str(_uid("init:init_helios"))
+
+    def _sign(extra: dict[str, object]) -> dict[str, str]:
+        claims = {
+            "iss": "https://sso.internal.demo/realms/apix",
+            "aud": "apix-web",
+            "iat": int(now.timestamp()),
+            "exp": int((now + timedelta(minutes=10)).timestamp()),
+            **extra,
+        }
+        tok = jwt.encode(claims, ec_priv, algorithm="ES256", headers={"kid": "apix-ec-1"})
+        return {"Authorization": f"Bearer {tok}"}
+
+    async with (
+        oidc_app.router.lifespan_context(oidc_app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=oidc_app), base_url="http://testserver"
+        ) as oidc_client,
+    ):
+        # Marc possède GRP_PROG_HELIOS en base, mais son jeton AD ne le contient plus -> 404 !
+        revoked_h = _sign(
+            {"sub": "marc-sso", "email": "marc.delacroix@demo.local", "groups": ["GRP_ALL"]}
+        )
+        assert (
+            await oidc_client.get(f"/api/v1/initiatives/{helios_id}", headers=revoked_h)
+        ).status_code == 404
+
+        # Avec GRP_PROG_HELIOS présent dans le jeton -> 200
+        active_h = _sign(
+            {
+                "sub": "marc-sso",
+                "email": "marc.delacroix@demo.local",
+                "groups": ["GRP_ALL", "GRP_PROG_HELIOS"],
+            }
+        )
+        assert (
+            await oidc_client.get(f"/api/v1/initiatives/{helios_id}", headers=active_h)
+        ).status_code == 200
+
+        # Auto-provisioning SSO + role_claim pris en compte
+        new_sso_h = _sign(
+            {
+                "sub": f"oidc-new-{uuid.uuid4()}",
+                "email": f"new.sso.{uuid.uuid4().hex[:6]}@demo.local",
+                "name": "Nouvelle Recrue SSO",
+                "role": "manager",
+                "groups": ["GRP_ALL"],
+            }
+        )
+        me_res = await oidc_client.get("/api/v1/auth/me", headers=new_sso_h)
+        assert me_res.status_code == 200
+        assert me_res.json()["role"] == "manager"
+        assert me_res.json()["is_manager_or_admin"] is True
+        assert me_res.json()["group_codes"] == ["GRP_ALL"]

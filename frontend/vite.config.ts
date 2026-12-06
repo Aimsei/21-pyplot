@@ -2,7 +2,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  base: "/hackathon/vcaII",
+  base: "/hackathon/vcaII/",
   plugins: [react()],
   server: {
     proxy: {

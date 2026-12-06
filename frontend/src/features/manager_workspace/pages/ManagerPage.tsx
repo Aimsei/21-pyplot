@@ -133,9 +133,8 @@ export function ManagerPage() {
         <div>
           <h1>Espace Manager</h1>
           <p className="page-subtitle">
-            Délégation des tâches structurantes : validation des idées, fiches de poste, onboarding
-            d&apos;équipe et kit de passation. Aucun classement individuel de performance
-            n&apos;est exposé (RGPD/CSE).
+            Validez les idées, gérez les fiches de poste, accueillez vos équipes et préparez les
+            départs.
           </p>
         </div>
       </header>

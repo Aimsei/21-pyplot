@@ -191,7 +191,6 @@ export function SearchBar({
           <button type="submit" className="btn-search-primary" disabled={loading}>
             <Icon name="search" size={16} />
             <span>{loading ? "Recherche…" : "Rechercher"}</span>
-            {!loading ? <Icon name="arrow-right" size={15} /> : null}
           </button>
         </div>
 

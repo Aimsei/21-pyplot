@@ -84,6 +84,10 @@ async def get_system_diagnostics(
         now=now,
     )
     flow_rows = await repositories.list_recent_department_flows(session)
+    if not flow_rows and totals.get("solicitations_total", 0) > 0:
+        await repositories.rebuild_department_flow_aggregates(session, now=now)
+        await session.commit()
+        flow_rows = await repositories.list_recent_department_flows(session)
     flows = [
         DepartmentFlowOut(
             period_week=agg.period_week,

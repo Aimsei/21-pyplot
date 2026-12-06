@@ -6,13 +6,25 @@ import json
 import logging
 import math
 
+import httpx
 import pytest
+from fastapi import FastAPI
 
 from app.core.config_runtime import RuntimeConfig
+from app.core.errors import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ServiceUnavailableError,
+    UnauthorizedError,
+    register_exception_handlers,
+)
 from app.core.logging import SafeJsonFormatter
 from app.modules.connectors.services import build_contextualized_contact
 from app.modules.embeddings_client.services import (
+    HttpEmbeddingsClient,
     LocalHashEmbeddingsClient,
+    clean_text_for_embedding,
     compute_initiative_embeddings,
 )
 
@@ -123,3 +135,103 @@ def test_safe_json_formatter_redacts_sensitive_keys() -> None:
     assert parsed["full_description"] == "[REDACTED]"
     assert parsed["email"] == "[REDACTED]"
     assert parsed["count"] == 3
+
+
+async def test_embeddings_helpers_and_http_client(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert clean_text_for_embedding("  a   b\n\tc  ", max_chars=3) == "a b"
+
+    local = LocalHashEmbeddingsClient(expected_dimension=384)
+    health = await local.health()
+    assert health.status == "ok" and health.offline_enforced is True
+
+    with pytest.raises(ValueError, match="visibilité"):
+        await compute_initiative_embeddings(
+            local,
+            visibility="unknown",
+            title="T",
+            public_summary="S",
+            full_description=None,
+        )
+
+    def _make_transport(status_code: int, payload: object) -> httpx.MockTransport:
+        def _handler(_request: httpx.Request) -> httpx.Response:
+            return httpx.Response(status_code, json=payload)
+
+        return httpx.MockTransport(_handler)
+
+    real_async_client = httpx.AsyncClient
+    client = HttpEmbeddingsClient("http://embeddings.local:8001/", expected_dimension=3)
+    assert await client.embed_texts([]) == []
+
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: real_async_client(
+            transport=_make_transport(
+                200,
+                {
+                    "status": "ok",
+                    "provider": "fastembed",
+                    "model": "demo",
+                    "dimension": 3,
+                    "offline_enforced": True,
+                },
+            )
+        ),
+    )
+    h = await client.health()
+    assert h.dimension == 3
+
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: real_async_client(
+            transport=_make_transport(200, {"embeddings": [[0.1, 0.2, 0.3]]})
+        ),
+    )
+    vec = await client.embed_one("test")
+    assert vec == [0.1, 0.2, 0.3]
+
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: real_async_client(
+            transport=_make_transport(200, {"embeddings": [[0.1, 0.2]]})
+        ),
+    )
+    with pytest.raises(ServiceUnavailableError, match="Dimension"):
+        await client.embed_one("bad dim")
+
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: real_async_client(transport=_make_transport(503, {"detail": "down"})),
+    )
+    with pytest.raises(ServiceUnavailableError):
+        await client.health()
+    with pytest.raises(ServiceUnavailableError):
+        await client.embed_one("down")
+
+
+async def test_error_handlers_map_domain_exceptions() -> None:
+    app = FastAPI()
+    register_exception_handlers(app)
+
+    @app.get("/err/{kind}")
+    async def _raise(kind: str) -> None:
+        mapping = {
+            "404": NotFoundError(),
+            "403": ForbiddenError(),
+            "401": UnauthorizedError(),
+            "409": ConflictError("Conflit"),
+            "503": ServiceUnavailableError(),
+        }
+        raise mapping[kind]
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        for code in ("404", "403", "401", "409", "503"):
+            resp = await client.get(f"/err/{code}")
+            assert resp.status_code == int(code)
+            assert "error" in resp.json()

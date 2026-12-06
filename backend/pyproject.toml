@@ -37,7 +37,7 @@ line-length = 100
 src = [".", "embeddings_server"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM", "W"]
+select = ["E", "F", "I", "UP", "B", "SIM", "W", "N", "A", "C4"]
 ignore = ["B008", "E501"]
 
 [tool.mypy]
@@ -58,3 +58,7 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = ["."]
+addopts = "--cov=app --cov-fail-under=60"
+
+[tool.coverage.run]
+omit = ["app/db/alembic/*"]

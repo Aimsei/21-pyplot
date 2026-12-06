@@ -327,9 +327,12 @@ async def test_runtime_workflow_toggle_and_gdpr_purge(
         embeddings_client=emb,
         enable_scheduler=False,
     )
-    async with open_app.router.lifespan_context(open_app), httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=open_app), base_url="http://testserver"
-    ) as open_client:
+    async with (
+        open_app.router.lifespan_context(open_app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=open_app), base_url="http://testserver"
+        ) as open_client,
+    ):
         idea_open = await open_client.post(
             "/api/v1/initiatives",
             headers={"X-Dev-User-Email": "claire.dubois@demo.local"},

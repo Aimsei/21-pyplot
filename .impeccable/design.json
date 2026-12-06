@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-06-24T01:10:00Z",
+  "title": "Design System: Plateforme Souveraine d'Architecture de Relations — Swiss Institutional Precision",
+  "extensions": {
+    "colorMeta": {
+      "bg": { "role": "neutral", "displayName": "Ground", "canonical": "#ffffff", "tonalRamp": ["#111111", "#6b6b6b", "#a0a0a0", "#c8c8c8", "#e2e2e2", "#f4f4f4", "#fafafa", "#ffffff"] },
+      "surface": { "role": "neutral", "displayName": "Surface", "canonical": "#ffffff", "tonalRamp": ["#111111", "#6b6b6b", "#a0a0a0", "#c8c8c8", "#e2e2e2", "#f4f4f4", "#fafafa", "#ffffff"] },
+      "surface-muted": { "role": "neutral", "displayName": "Surface Muted", "canonical": "#f4f4f4", "tonalRamp": ["#111111", "#6b6b6b", "#a0a0a0", "#c8c8c8", "#e2e2e2", "#f4f4f4", "#fafafa", "#ffffff"] },
+      "border": { "role": "neutral", "displayName": "Hairline", "canonical": "#e2e2e2", "tonalRamp": ["#111111", "#6b6b6b", "#a0a0a0", "#c8c8c8", "#e2e2e2", "#eeeeee", "#f4f4f4", "#ffffff"] },
+      "border-strong": { "role": "neutral", "displayName": "Ink Border", "canonical": "#111111", "tonalRamp": ["#000000", "#111111", "#3a3a3a", "#6b6b6b", "#a0a0a0", "#c8c8c8", "#e2e2e2", "#f4f4f4"] },
+      "text": { "role": "neutral", "displayName": "Ink", "canonical": "#111111", "tonalRamp": ["#000000", "#111111", "#3a3a3a", "#6b6b6b", "#a0a0a0", "#c8c8c8", "#e2e2e2", "#f4f4f4"] },
+      "text-muted": { "role": "neutral", "displayName": "Muted", "canonical": "#6b6b6b", "tonalRamp": ["#000000", "#111111", "#3a3a3a", "#6b6b6b", "#8a8a8a", "#a0a0a0", "#c8c8c8", "#e2e2e2"] },
+      "accent": { "role": "primary", "displayName": "Signal Red", "canonical": "#d0021b", "tonalRamp": ["#5c000c", "#a00115", "#d0021b", "#e23a4e", "#ee6b78", "#f5a0a7", "#facdd1", "#feeef0"] },
+      "accent-deep": { "role": "primary", "displayName": "Signal Red Deep", "canonical": "#a00115", "tonalRamp": ["#4a0009", "#7a000f", "#a00115", "#c22a3a", "#d65a66", "#e78b93", "#f3bcc1", "#fadfe2"] },
+      "accent-text": { "role": "primary", "displayName": "Accent Text", "canonical": "#ffffff", "tonalRamp": ["#6b6b6b", "#a0a0a0", "#c8c8c8", "#e2e2e2", "#eeeeee", "#f4f4f4", "#fafafa", "#ffffff"] },
+      "ok-bg": { "role": "semantic", "displayName": "OK Background", "canonical": "#e6f6ec", "tonalRamp": ["#1a7f37", "#2f9e4f", "#4fbf6f", "#7ad397", "#a5e3ba", "#c9efd6", "#e6f6ec", "#f3fbf5"] },
+      "ok-text": { "role": "semantic", "displayName": "OK Text", "canonical": "#1a7f37", "tonalRamp": ["#0e4d20", "#1a7f37", "#2f9e4f", "#4fbf6f", "#7ad397", "#a5e3ba", "#c9efd6", "#e6f6ec"] },
+      "warn-bg": { "role": "semantic", "displayName": "Warning Background", "canonical": "#fff4db", "tonalRamp": ["#9a6700", "#b8860b", "#d4a017", "#e5b84a", "#eecd7a", "#f5e0a8", "#fff4db", "#fffaf0"] },
+      "warn-text": { "role": "semantic", "displayName": "Warning Text", "canonical": "#9a6700", "tonalRamp": ["#5e3e00", "#9a6700", "#b8860b", "#d4a017", "#e5b84a", "#eecd7a", "#f5e0a8", "#fff4db"] },
+      "danger-bg": { "role": "semantic", "displayName": "Danger Background", "canonical": "#ffebe9", "tonalRamp": ["#cf222e", "#d94a55", "#e67681", "#f0a0a8", "#f6c3c8", "#fad9dc", "#ffebe9", "#fff5f4"] },
+      "danger-text": { "role": "semantic", "displayName": "Danger Text", "canonical": "#cf222e", "tonalRamp": ["#8f0e1b", "#cf222e", "#d94a55", "#e67681", "#f0a0a8", "#f6c3c8", "#fad9dc", "#ffebe9"] },
+      "info-bg": { "role": "semantic", "displayName": "Info Background", "canonical": "#e7f1fa", "tonalRamp": ["#0969da", "#2f8bef", "#58aaf5", "#8cc7fa", "#b4dcfc", "#d2ebfd", "#e7f1fa", "#f3f8fe"] },
+      "info-text": { "role": "semantic", "displayName": "Info Text", "canonical": "#0969da", "tonalRamp": ["#063f7d", "#0969da", "#2f8bef", "#58aaf5", "#8cc7fa", "#b4dcfc", "#d2ebfd", "#e7f1fa"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Page H1." },
+      "headline": { "displayName": "Headline", "purpose": "H2 section headings." },
+      "title": { "displayName": "Title", "purpose": "H3 card titles." },
+      "body": { "displayName": "Body", "purpose": "Default text, 15px/1.5." },
+      "label": { "displayName": "Label", "purpose": "Badges, uppercase table headers, captions." },
+      "mono": { "displayName": "Mono", "purpose": "Code, config, scores — IBM Plex Mono." }
+    },
+    "shadows": [],
+    "motion": [
+      { "name": "state-transition", "value": "0.15s ease", "purpose": "Color/background transitions on buttons, links, nav." },
+      { "name": "spinner", "value": "0.7s linear infinite", "purpose": "Loading spinner rotation." }
+    ],
+    "breakpoints": [
+      { "name": "split-collapse", "value": "900px", "purpose": ".split-layout collapses to single column below this width." }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Signal-red filled button — the single primary action per view.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Trouver les bonnes personnes</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 0.25rem; font-family: 'Archivo', system-ui, sans-serif; font-size: 0.88rem; font-weight: 600; padding: 0.5rem 1rem; border: 1px solid #d0021b; border-radius: 2px; background: #d0021b; color: #ffffff; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease; } .ds-btn-primary:hover { background: #a00115; border-color: #a00115; } .ds-btn-primary:focus-visible { outline: 2px solid #d0021b; outline-offset: 2px; } .ds-btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }"
+    },
+    {
+      "name": "Default Button",
+      "kind": "button",
+      "refersTo": "button-default",
+      "description": "White button with ink border — all non-primary actions.",
+      "html": "<button class=\"ds-btn-default\" type=\"button\">Annuler</button>",
+      "css": ".ds-btn-default { display: inline-flex; align-items: center; gap: 0.25rem; font-family: 'Archivo', system-ui, sans-serif; font-size: 0.88rem; font-weight: 600; padding: 0.5rem 1rem; border: 1px solid #111111; border-radius: 2px; background: #ffffff; color: #111111; cursor: pointer; transition: background 0.15s ease; } .ds-btn-default:hover { background: #f4f4f4; } .ds-btn-default:focus-visible { outline: 2px solid #d0021b; outline-offset: 2px; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Primary container — white, hairline border, 2px radius, 1.5rem padding.",
+      "html": "<div class=\"ds-card\"><h3 class=\"ds-card-title\">Résultats</h3><p>3 experts trouvés.</p></div>",
+      "css": ".ds-card { background: #ffffff; border: 1px solid #e2e2e2; border-radius: 2px; padding: 1.5rem; margin-bottom: 1rem; } .ds-card-title { margin: 0 0 0.75rem 0; font-family: 'Archivo', system-ui, sans-serif; font-size: 1.05rem; font-weight: 700; letter-spacing: -0.02em; color: #111111; } .ds-card p { margin: 0 0 0.75rem 0; font-size: 15px; line-height: 1.5; color: #111111; }"
+    },
+    {
+      "name": "Badge Info",
+      "kind": "chip",
+      "refersTo": "badge-info",
+      "description": "Semantic status badge with variant-colored border.",
+      "html": "<span class=\"ds-badge-info\">open</span>",
+      "css": ".ds-badge-info { display: inline-block; padding: 0.1rem 0.5rem; border: 1px solid #0969da; border-radius: 2px; font-family: 'Archivo', system-ui, sans-serif; font-size: 0.78rem; font-weight: 600; background: #e7f1fa; color: #0969da; }"
+    },
+    {
+      "name": "Alert Error",
+      "kind": "custom",
+      "refersTo": "alert-error",
+      "description": "Error banner with 3px left border in danger red — used for anti-leak 404s too.",
+      "html": "<div class=\"ds-alert-error\" role=\"alert\">Projet introuvable ou accès non autorisé.</div>",
+      "css": ".ds-alert-error { padding: 0.75rem 1rem; border: 1px solid #cf222e; border-left: 3px solid #cf222e; border-radius: 2px; margin-bottom: 1rem; font-family: 'Archivo', system-ui, sans-serif; font-size: 0.9rem; background: #ffebe9; color: #cf222e; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Full-width input, ink border, red focus ring.",
+      "html": "<label class=\"ds-field\"><span>Rechercher</span><input class=\"ds-input\" type=\"text\" placeholder=\"Cryptographie post-quantique...\" /></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 0.25rem; font-family: 'Archivo', system-ui, sans-serif; font-size: 0.88rem; font-weight: 600; color: #111111; } .ds-input { font-family: 'Archivo', system-ui, sans-serif; font-size: 0.92rem; padding: 0.5rem 0.75rem; border: 1px solid #111111; border-radius: 2px; background: #ffffff; color: #111111; width: 100%; } .ds-input:focus-visible { outline: 2px solid #d0021b; outline-offset: 2px; }"
+    },
+    {
+      "name": "Nav Bar",
+      "kind": "nav",
+      "refersTo": "nav",
+      "description": "Header navigation — active item gets red text and 2px red underline.",
+      "html": "<header class=\"ds-header\"><strong>Expert Finder</strong><nav class=\"ds-nav\"><a class=\"ds-nav-link active\" href=\"/\">Rechercher</a><a class=\"ds-nav-link\" href=\"/questions\">Questions</a></nav></header>",
+      "css": ".ds-header { background: #ffffff; border-bottom: 1px solid #e2e2e2; padding: 0 1rem; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; } .ds-header > strong { font-family: 'Archivo', system-ui, sans-serif; font-size: 1.05rem; font-weight: 700; letter-spacing: -0.02em; } .ds-nav { display: flex; flex-wrap: wrap; } .ds-nav-link { color: #6b6b6b; text-decoration: none; font-family: 'Archivo', system-ui, sans-serif; font-size: 0.9rem; font-weight: 500; padding: 0.5rem 0.75rem; border-bottom: 2px solid transparent; margin-bottom: -1px; } .ds-nav-link:hover { color: #111111; } .ds-nav-link.active { color: #d0021b; border-bottom-color: #d0021b; font-weight: 600; }"
+    },
+    {
+      "name": "Classification Stripe",
+      "kind": "custom",
+      "refersTo": "classification-stripe",
+      "description": "The signature move — 4px signal-red bar fixed at the very top of every viewport.",
+      "html": "<div class=\"ds-stripe\" aria-hidden=\"true\"></div>",
+      "css": ".ds-stripe { height: 4px; background: #d0021b; width: 100%; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Swiss Institutional Precision",
+    "overview": "This is a working internal tool for a defense-industry, compliance-grade platform — and it looks like one, deliberately. The design borrows the discipline of the Swiss International Typographic Style: a pure white ground, ink-black text, hairline gray rules, a strict grid, and exactly one signal red used for the primary action and the active navigation state. There are no shadows at rest, no gradients, no decoration.\n\nThe signature move is the classification stripe: a 4px signal-red bar fixed at the very top of the viewport on every page. It is product-truthful — this is a classified, ACL-governed tool — and it anchors the red accent so the eye always knows where authority lives. Tabular numerals are enabled globally so scores, quotas, and timestamps align in columns.",
+    "keyCharacteristics": [
+      "Pure white ground, ink black (#111111), one signal red (#d0021b) — no other accents",
+      "Self-hosted Archivo (grotesque) + IBM Plex Mono — zero runtime font downloads (air-gapped invariant)",
+      "Hairline 1px borders (#e2e2e2), 2px radius, zero shadows at rest",
+      "Strict 4px spacing rhythm, 1280px max-width container",
+      "Red classification stripe at the top of every viewport — the one signature move",
+      "Standard web controls throughout: native buttons, inputs, selects, tables"
+    ],
+    "rules": [
+      { "name": "The One Red Rule", "body": "Signal red appears on: the classification stripe, one primary action per view, the active nav item, selection, and focus rings. Never as a background wash, never gradient-ed, never on more than one button per view.", "section": "colors" },
+      { "name": "The Self-Hosted Font Rule", "body": "Fonts are bundled at build time into public/assets/fonts/ and served locally. No Google Fonts CDN, no webfont fetch at runtime — air-gapped invariant. If a font is not self-hosted, it does not ship.", "section": "typography" },
+      { "name": "The Flat-at-Rest Rule", "body": "Surfaces never carry a permanent shadow. If a future modal needs separation, use a backdrop overlay, not a drop shadow on the trigger.", "section": "elevation" },
+      { "name": "The One Radius Rule", "body": "2px everywhere. No exceptions, no variants.", "section": "shapes" }
+    ],
+    "dos": [
+      "Do use the CSS custom properties in tokens.css for every color, space, radius, and font value. Never hardcode a raw value in a component style.",
+      "Do keep the classification stripe at the top of every viewport — it is the signature.",
+      "Do use signal red (#d0021b) for exactly one primary action per view plus the active nav state, selection, and focus rings.",
+      "Do self-host fonts in public/assets/fonts/ — no runtime font loading (air-gapped).",
+      "Do enable tabular numerals for all data (scores, quotas, dates, tables).",
+      "Do keep 2px radius on everything, hairline borders, zero shadows at rest.",
+      "Do use standard web controls (button, input, select, table) — familiar, accessible, keyboard-navigable.",
+      "Do use the 8-step spacing scale for all margins, paddings, and gaps."
+    ],
+    "donts": [
+      "Don't add box-shadows to resting elements.",
+      "Don't introduce a second accent color beyond signal red + semantic states.",
+      "Don't use border-radius other than 2px.",
+      "Don't load external fonts, CDNs, or any network-served asset at runtime.",
+      "Don't use gradients, background images, or decorative patterns.",
+      "Don't exceed the 1280px container for main content.",
+      "Don't remove or restyle the classification stripe."
+    ]
+  }
+}

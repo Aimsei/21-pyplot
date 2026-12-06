@@ -19,6 +19,7 @@ export default function App() {
 
   return (
     <BrowserRouter>
+      <div className="classification-stripe" aria-hidden="true" />
       <header className="layout-header">
         <strong>Expert Finder</strong>
         <nav className="layout-nav">

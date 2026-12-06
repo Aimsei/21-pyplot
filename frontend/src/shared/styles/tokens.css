@@ -1,34 +1,103 @@
-/* Variables CSS volontairement neutres et minimalistes — faciles à remplacer par une future DA */
-:root {
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+/* ============================================================
+   Swiss Institutional Precision — design tokens
+   Self-hosted fonts (air-gapped: no runtime network calls).
+   World contributes: type, palette, density, one signature move
+   (the classification stripe). Layout/controls stay standard.
+   ============================================================ */
 
-  --color-bg: #f8f9fa;
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/assets/fonts/archivo-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/assets/fonts/archivo-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/assets/fonts/ibm-plex-mono-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/assets/fonts/ibm-plex-mono-400-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/assets/fonts/ibm-plex-mono-500-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/assets/fonts/ibm-plex-mono-500-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  /* Type */
+  --font-sans: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Palette — Swiss institutional: white ground, ink black, one signal red */
+  --color-bg: #ffffff;
   --color-surface: #ffffff;
-  --color-surface-muted: #f1f3f5;
-  --color-border: #ced4da;
-  --color-border-strong: #868e96;
-  --color-text: #212529;
-  --color-text-muted: #495057;
-  --color-accent: #1c4e80;
+  --color-surface-muted: #f4f4f4;
+  --color-border: #e2e2e2;
+  --color-border-strong: #111111;
+  --color-text: #111111;
+  --color-text-muted: #6b6b6b;
+  --color-accent: #d0021b;
+  --color-accent-deep: #a00115;
   --color-accent-text: #ffffff;
 
-  --color-ok-bg: #e6f4ea;
-  --color-ok-text: #135e29;
+  /* Semantic states (functional, sit on top of the world palette) */
+  --color-ok-bg: #e6f6ec;
+  --color-ok-text: #1a7f37;
   --color-warn-bg: #fff4db;
-  --color-warn-text: #7a4f01;
-  --color-danger-bg: #fde8e8;
-  --color-danger-text: #8b1e1e;
+  --color-warn-text: #9a6700;
+  --color-danger-bg: #ffebe9;
+  --color-danger-text: #cf222e;
   --color-info-bg: #e7f1fa;
-  --color-info-text: #184870;
+  --color-info-text: #0969da;
 
+  /* Spacing — strict 4px base rhythm */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-5: 1.5rem;
   --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
 
-  --radius: 4px;
-  --max-width: 1180px;
+  /* Shapes — sharp corners, Swiss discipline */
+  --radius: 2px;
+
+  /* Grid */
+  --max-width: 1280px;
+  --grid-gap: 1.5rem;
+
+  /* Signature move: classification stripe */
+  --stripe-height: 4px;
 }

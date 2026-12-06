@@ -35,7 +35,7 @@ export function Button({
   type?: 'button' | 'submit'
 }) {
   return (
-    <button type={type} className={`btn ${variant === 'primary' ? 'btn-primary' : ''}`} onClick={onClick} disabled={disabled}>
+    <button type={type} className={variant === 'primary' ? 'primary' : ''} onClick={onClick} disabled={disabled}>
       {children}
     </button>
   )

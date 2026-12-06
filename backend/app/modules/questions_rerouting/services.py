@@ -358,6 +358,8 @@ async def vote_question(
     if question is None:
         raise NotFoundError("Question introuvable.")
     _assert_question_readable(current_user, question)
+    if question.author_id == current_user.id:
+        raise ForbiddenError("Vous ne pouvez pas voter sur une question que vous avez posée.")
 
     existing = await session.get(QuestionVote, (question_id, current_user.id))
     if existing is None:
@@ -365,7 +367,11 @@ async def vote_question(
             QuestionVote(question_id=question_id, user_id=current_user.id, is_useful=is_useful)
         )
         question.usefulness_score += 1 if is_useful else -1
-    elif existing.is_useful != is_useful:
+    elif existing.is_useful == is_useful:
+        # Re-cliquer sur le même choix annule le vote (toggle)
+        await session.delete(existing)
+        question.usefulness_score -= 1 if is_useful else -1
+    else:
         existing.is_useful = is_useful
         question.usefulness_score += 2 if is_useful else -2
 

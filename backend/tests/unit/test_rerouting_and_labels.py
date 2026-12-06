@@ -8,11 +8,15 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.core.config_runtime import RuntimeConfig
-from app.core.errors import AppError
+from app.core.errors import AppError, ForbiddenError
+from app.modules.auth_acl.schemas import AuthenticatedUser
 from app.modules.initiatives.services import _status_label
+from app.modules.questions_rerouting import services as q_services
+from app.modules.questions_rerouting.models import Question, QuestionVote
 from app.modules.questions_rerouting.services import (
     compute_rerouting_adjustments,
     format_validity_label,
+    vote_question,
 )
 from app.modules.search_matching.services import _acronym_boost
 from app.modules.shield_fairness.services import validate_focus_window
@@ -128,3 +132,102 @@ def test_validate_focus_window_boundaries(runtime_config_dev: RuntimeConfig) -> 
     )
     assert ok is not None
     assert (ok - now).days == 5
+
+
+async def test_vote_question_rejects_self_vote_and_toggles_repeat_vote(
+    runtime_config_dev: RuntimeConfig,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    qid = uuid.uuid4()
+    author_id = uuid.uuid4()
+    voter_id = uuid.uuid4()
+    dept_id = uuid.uuid4()
+    question = Question(
+        id=qid,
+        author_id=author_id,
+        question_text="Comment configurer un certificat ?",
+        visibility="public",
+        allowed_group_ids=[],
+        usefulness_score=0,
+    )
+    votes: dict[tuple[uuid.UUID, uuid.UUID], QuestionVote] = {}
+
+    class _FakeSession:
+        async def get(self, model: type[object], pk: object) -> object | None:
+            if model is Question:
+                return question if pk == qid else None
+            if model is QuestionVote and isinstance(pk, tuple):
+                return votes.get(pk)
+            return None
+
+        def add(self, obj: object) -> None:
+            if isinstance(obj, QuestionVote):
+                votes[(obj.question_id, obj.user_id)] = obj
+
+        async def delete(self, obj: object) -> None:
+            if isinstance(obj, QuestionVote):
+                votes.pop((obj.question_id, obj.user_id), None)
+
+        async def commit(self) -> None:
+            return None
+
+    async def _fake_detail(
+        _session: object,
+        _rcfg: RuntimeConfig,
+        user: AuthenticatedUser,
+        _qid: uuid.UUID,
+    ) -> dict[str, object]:
+        v = votes.get((qid, user.id))
+        return {
+            "score": question.usefulness_score,
+            "my_vote": v.is_useful if v is not None else None,
+        }
+
+    monkeypatch.setattr(q_services, "get_question_detail", _fake_detail)
+
+    def _make_user(uid: uuid.UUID) -> AuthenticatedUser:
+        return AuthenticatedUser(
+            id=uid,
+            email="u@demo.local",
+            full_name="Test",
+            role="employee",
+            hierarchy_level=2,
+            department_id=dept_id,
+            department_name="Dept",
+            job_title=None,
+            group_ids=[],
+            group_codes=[],
+            is_manager_or_admin=False,
+            is_admin=False,
+        )
+
+    fake_db = _FakeSession()
+
+    # L'auteur ne peut pas voter sur sa propre question
+    with pytest.raises(ForbiddenError):
+        await vote_question(
+            fake_db,  # type: ignore[arg-type]
+            runtime_config_dev,
+            _make_user(author_id),
+            qid,
+            is_useful=True,
+        )
+
+    voter = _make_user(voter_id)
+    # 1er clic Utile -> +1, my_vote = True
+    r1 = await vote_question(fake_db, runtime_config_dev, voter, qid, is_useful=True)  # type: ignore[arg-type]
+    assert r1 == {"score": 1, "my_vote": True}
+    # 2e clic Utile -> retire le vote (0, None)
+    r2 = await vote_question(fake_db, runtime_config_dev, voter, qid, is_useful=True)  # type: ignore[arg-type]
+    assert r2 == {"score": 0, "my_vote": None}
+    # 1er clic Pas utile -> -1, my_vote = False
+    r3 = await vote_question(fake_db, runtime_config_dev, voter, qid, is_useful=False)  # type: ignore[arg-type]
+    assert r3 == {"score": -1, "my_vote": False}
+    # Bascule vers Utile -> +1, my_vote = True
+    r4 = await vote_question(fake_db, runtime_config_dev, voter, qid, is_useful=True)  # type: ignore[arg-type]
+    assert r4 == {"score": 1, "my_vote": True}
+    # Bascule vers Pas utile -> -1, my_vote = False, puis retrait -> 0, None
+    r5 = await vote_question(fake_db, runtime_config_dev, voter, qid, is_useful=False)  # type: ignore[arg-type]
+    assert r5 == {"score": -1, "my_vote": False}
+    r6 = await vote_question(fake_db, runtime_config_dev, voter, qid, is_useful=False)  # type: ignore[arg-type]
+    assert r6 == {"score": 0, "my_vote": None}

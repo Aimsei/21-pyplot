@@ -54,7 +54,7 @@ class BuildPortsConfig(BaseModel):
 class BuildBrandingConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    default_app_title: str = "Plateforme Relations"
+    default_app_title: str = "Apix"
 
 
 class BuildConfig(BaseModel):

@@ -35,7 +35,7 @@
       "additionalProperties": false,
       "properties": {
         "default_app_title": {
-          "default": "Plateforme Relations",
+          "default": "Apix",
           "title": "Default App Title",
           "type": "string"
         }

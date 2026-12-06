@@ -15,6 +15,12 @@ export type InitiativeStatus =
   | "deployed"
   | "archived";
 
+export interface PublicSourceWeights {
+  initiatives: number;
+  skills: number;
+  job_description: number;
+}
+
 export interface PublicRuntimeConfig {
   app_title: string;
   app_version: string;
@@ -42,6 +48,7 @@ export interface PublicRuntimeConfig {
   enabled_messaging_channels: MessagingChannel[];
   default_messaging_channel: MessagingChannel;
   solicitation_nominative_ttl_days: number;
+  scoring_source_weights: PublicSourceWeights;
 }
 
 export interface AuthenticatedUser {

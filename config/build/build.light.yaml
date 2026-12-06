@@ -28,4 +28,4 @@ ports:
   db_internal: 5432
 
 branding:
-  default_app_title: "Plateforme Relations (Light)"
+  default_app_title: "Apix (Light)"

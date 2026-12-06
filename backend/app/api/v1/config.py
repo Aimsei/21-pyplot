@@ -19,6 +19,12 @@ from app.core.deps import get_build_config, get_runtime_config
 router = APIRouter(prefix="/config", tags=["config"])
 
 
+class PublicSourceWeightsOut(BaseModel):
+    initiatives: float
+    skills: float
+    job_description: float
+
+
 class PublicRuntimeConfigOut(BaseModel):
     app_title: str
     app_version: str
@@ -46,6 +52,7 @@ class PublicRuntimeConfigOut(BaseModel):
     enabled_messaging_channels: list[MessagingChannel]
     default_messaging_channel: MessagingChannel
     solicitation_nominative_ttl_days: int
+    scoring_source_weights: PublicSourceWeightsOut
 
 
 @router.get("/public", response_model=PublicRuntimeConfigOut)
@@ -80,4 +87,9 @@ async def get_public_config(
         enabled_messaging_channels=runtime_cfg.connectors.messaging.enabled_channels,
         default_messaging_channel=runtime_cfg.connectors.messaging.default_channel,
         solicitation_nominative_ttl_days=runtime_cfg.compliance.solicitation_nominative_ttl_days,
+        scoring_source_weights=PublicSourceWeightsOut(
+            initiatives=runtime_cfg.scoring.source_weights.initiatives,
+            skills=runtime_cfg.scoring.source_weights.skills,
+            job_description=runtime_cfg.scoring.source_weights.job_description,
+        ),
     )

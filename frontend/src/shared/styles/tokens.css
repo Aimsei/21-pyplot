@@ -1,34 +1,131 @@
-/* Variables CSS volontairement neutres et minimalistes — faciles à remplacer par une future DA */
+/* Design Tokens Apix — « La Ruche de Précision » (WCAG 2.1 AA / AAA, 100 % Air-Gapped) */
+
 :root {
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* Typographie (polices .woff2 locales embarquées dans /assets/fonts/) */
+  --font-sans: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --color-bg: #f8f9fa;
+  /* Marque Apix */
+  --apix-navy-900: #122138;
+  --apix-navy-700: #1a2e4c;
+  --apix-navy-600: #24406a;
+  --apix-navy-100: #e8edf4;
+  --apix-amber-600: #a66808;
+  --apix-amber-500: #d48e15;
+  --apix-amber-400: #e8aa2e;
+  --apix-amber-100: #fdf4e3;
+  --apix-amber-200: #f3d492;
+
+  /* Surfaces & bordures */
+  --color-bg: #f6f7f9;
   --color-surface: #ffffff;
-  --color-surface-muted: #f1f3f5;
-  --color-border: #ced4da;
-  --color-border-strong: #868e96;
-  --color-text: #212529;
-  --color-text-muted: #495057;
-  --color-accent: #1c4e80;
+  --color-surface-subtle: #f9fafb;
+  --color-surface-muted: #f0f2f6;
+  --color-border: #dce1e8;
+  --color-border-strong: #b6c0ce;
+
+  /* Textes */
+  --color-text: #161e2e;
+  --color-text-secondary: #475467;
+  --color-text-muted: #667085;
+
+  /* Actions */
+  --color-accent: var(--apix-navy-700);
+  --color-accent-hover: var(--apix-navy-600);
   --color-accent-text: #ffffff;
+  --color-focus-ring: #d48e15;
 
-  --color-ok-bg: #e6f4ea;
-  --color-ok-text: #135e29;
-  --color-warn-bg: #fff4db;
-  --color-warn-text: #7a4f01;
-  --color-danger-bg: #fde8e8;
-  --color-danger-text: #8b1e1e;
-  --color-info-bg: #e7f1fa;
-  --color-info-text: #184870;
+  /* Sémantique (contrastes vérifiés WCAG AA/AAA) */
+  --color-ok-bg: #e9f7ef;
+  --color-ok-border: #b6e3c9;
+  --color-ok-text: #145b32;
+  --color-warn-bg: #fef6e4;
+  --color-warn-border: #f3d492;
+  --color-warn-text: #854d0e;
+  --color-danger-bg: #fef0ee;
+  --color-danger-border: #f5c2bc;
+  --color-danger-text: #912018;
+  --color-info-bg: #eaf2fa;
+  --color-info-border: #bcd5ee;
+  --color-info-text: #1b4d7e;
 
+  /* Échelle typographique */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+
+  /* Espacements (grille 4px) */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
-  --space-5: 1.5rem;
-  --space-6: 2rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
 
-  --radius: 4px;
-  --max-width: 1180px;
+  /* Rayons & ombres (sobres, anti-gadget) */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 9999px;
+  --radius: var(--radius-md);
+  --shadow-xs: 0 1px 2px rgba(18, 33, 56, 0.05);
+  --shadow-sm: 0 2px 6px rgba(18, 33, 56, 0.07);
+  --shadow-md: 0 8px 24px rgba(18, 33, 56, 0.11);
+
+  /* Layout */
+  --demo-bar-height: 40px;
+  --sidebar-width: 256px;
+  --content-max-width: 1120px;
+  --prompt-max-width: 800px;
+  --z-sidebar: 30;
+  --z-drawer: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+}
+
+/* Mode sombre optionnel (toggle manuel ou préférence OS) */
+[data-theme="dark"] {
+  --apix-navy-100: #1e3150;
+  --apix-amber-100: #2e2412;
+  --apix-amber-200: #6b4e16;
+  --apix-amber-600: #f2be4d;
+
+  --color-bg: #0e1623;
+  --color-surface: #152033;
+  --color-surface-subtle: #19263c;
+  --color-surface-muted: #1f2e47;
+  --color-border: #2a3b57;
+  --color-border-strong: #3e5478;
+
+  --color-text: #f0f4f8;
+  --color-text-secondary: #c0cbd9;
+  --color-text-muted: #8b9bb2;
+
+  --color-accent: #e8aa2e;
+  --color-accent-hover: #f2be4d;
+  --color-accent-text: #122138;
+
+  --color-ok-bg: #11291e;
+  --color-ok-border: #1e563a;
+  --color-ok-text: #7ee2ab;
+  --color-warn-bg: #2c2210;
+  --color-warn-border: #6b4e16;
+  --color-warn-text: #f7cf78;
+  --color-danger-bg: #311718;
+  --color-danger-border: #6e2b2d;
+  --color-danger-text: #fca5a5;
+  --color-info-bg: #132840;
+  --color-info-border: #254d78;
+  --color-info-text: #93c5fd;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
 }

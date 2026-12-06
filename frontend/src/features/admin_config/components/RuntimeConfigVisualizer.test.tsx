@@ -44,6 +44,7 @@ const mockPublicConfig: PublicRuntimeConfig = {
   enabled_messaging_channels: ["copy", "teams"],
   default_messaging_channel: "teams",
   solicitation_nominative_ttl_days: 30,
+  scoring_source_weights: { initiatives: 0.5, skills: 0.35, job_description: 0.15 },
 };
 
 vi.mock("../../../app/providers/RuntimeConfigProvider", () => ({

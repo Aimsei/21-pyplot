@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { HiveFlowGraph } from "./HiveFlowGraph";
 
 describe("HiveFlowGraph", () => {
-  it("renders dynamic department nodes, real directed paths, silos and skill filters", () => {
+  it("renders dynamic department nodes, interactive selection, silos, topic filter and CSV export", () => {
     const flows = [
       {
         period_week: "2026-W49",
@@ -37,16 +37,22 @@ describe("HiveFlowGraph", () => {
       />,
     );
 
-    // 4 départements (dont 1 silo réel sans flux)
+    // 4 services (dont 1 sans échange sur ce filtre)
     expect(container.querySelectorAll(".hive-hex")).toHaveLength(4);
     expect(container.querySelectorAll(".hive-hex-silo")).toHaveLength(1);
-    // 2 arcs orientés réels (aucun nom codé en dur ignoré)
-    expect(screen.getByText(/2 lien\(s\) actif\(s\)/)).toBeInTheDocument();
+    expect(screen.getByText("Services sans échange (1)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Exporter en CSV \(2\)/ })).toBeInTheDocument();
 
-    // Filtre compétence généré dynamiquement depuis les flux
-    const pkiBtn = screen.getByRole("button", { name: "Infrastructure à Clés Publiques (PKI)" });
-    fireEvent.click(pkiBtn);
-    expect(screen.getByText(/1 lien\(s\) actif\(s\)/)).toBeInTheDocument();
+    // Sélection interactive d'un service
+    const cyberNode = screen.getByRole("button", { name: /Cybersécurité & Cryptographie/ });
+    fireEvent.click(cyberNode);
+    expect(cyberNode).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Principaux services partenaires")).toBeInTheDocument();
+
+    // Filtrage dynamique par sujet
+    const select = screen.getByLabelText("Filtrer par sujet");
+    fireEvent.change(select, { target: { value: "Infrastructure à Clés Publiques (PKI)" } });
     expect(container.querySelectorAll(".hive-hex-silo")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: /Exporter en CSV \(1\)/ })).toBeInTheDocument();
   });
 });

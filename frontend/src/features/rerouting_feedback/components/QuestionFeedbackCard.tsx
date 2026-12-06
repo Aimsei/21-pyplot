@@ -78,8 +78,8 @@ export function QuestionFeedbackCard({
       </div>
 
       <small className="muted">
-        Demandeur : {question.author_name ?? "—"} · Référent actuel :{" "}
-        <strong>{question.final_referent_name ?? "—"}</strong> · Créée le{" "}
+        Demandeur : {question.author_name ?? "-"} · Référent actuel :{" "}
+        <strong>{question.final_referent_name ?? "-"}</strong> · Créée le{" "}
         {formatDate(question.created_at)} · Utilité : {question.usefulness_score}
         {question.reroute_count > 0 ? ` · ${question.reroute_count} redirection(s)` : ""}
       </small>
@@ -279,7 +279,7 @@ export function QuestionFeedbackCard({
               <option value="">Choisir un collègue…</option>
               {candidates.map((u) => (
                 <option key={u.id} value={u.id}>
-                  {u.full_name} — {u.job_title ?? u.role} ({u.department_name})
+                  {u.full_name} · {u.job_title ?? u.role} ({u.department_name})
                 </option>
               ))}
             </select>

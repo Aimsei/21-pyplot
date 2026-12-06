@@ -57,7 +57,7 @@ def test_format_validity_label_cases() -> None:
     )
     assert (
         format_validity_label(is_temporary=True, is_expired=True, expires_at=None, now=now)
-        == "Temporaire — expirée"
+        == "Temporaire (expirée)"
     )
     future = now + timedelta(days=10)
     label = format_validity_label(is_temporary=True, is_expired=False, expires_at=future, now=now)

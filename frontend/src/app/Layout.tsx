@@ -57,7 +57,7 @@ function availabilityShortLabel(status: AvailabilityStatus): string {
 
 /**
  * Sélectionne dynamiquement 4 profils de démo représentatifs et simples à comprendre
- * (1 collaborateur standard, 1 expert, 1 manager, 1 administrateur — aucun nom codé en dur).
+ * (1 collaborateur standard, 1 expert, 1 manager, 1 administrateur, aucun nom codé en dur).
  */
 export function selectConciseDemoUsers(
   devUsers: DevUserOption[],
@@ -225,7 +225,7 @@ export function Layout({
             >
               {visibleDemoUsers.map((opt) => (
                 <option key={opt.id} value={opt.id}>
-                  {opt.full_name} — {roleLabel(opt.role)}
+                  {opt.full_name} ({roleLabel(opt.role)})
                 </option>
               ))}
             </select>
@@ -251,7 +251,7 @@ export function Layout({
               type="button"
               className="sidebar-brand-btn"
               onClick={() => handleNav("ask")}
-              aria-label={`${config.app_title} — Accueil`}
+              aria-label={`${config.app_title} : Accueil`}
             >
               <ApixLogo
                 title={config.app_title}

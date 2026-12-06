@@ -28,7 +28,7 @@ export function AirGappedBadge({ appTitle = "Apix" }: AirGappedBadgeProps) {
           <span>Mode local actif</span>
         ) : (
           <strong className="air-gapped-offline-label">
-            Hors-ligne — {appTitle} reste opérationnel
+            Hors ligne : {appTitle} reste opérationnel
           </strong>
         )}
       </span>

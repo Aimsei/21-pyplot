@@ -45,8 +45,8 @@ export function SimilarityRadar({
         <Badge tone={status.tone}>{status.label}</Badge>
       </div>
       <small className="muted">
-        Analyse vectorielle locale (inclut les projets archivés, sous contrôle ACL strict). Doublon
-        : &gt; {formatPercent(duplicateThreshold)} · Synergie : {formatPercent(synergyThreshold)}–
+        Détection automatique parmi les projets actifs et archivés. Doublon : &gt;{" "}
+        {formatPercent(duplicateThreshold)} · Synergie : {formatPercent(synergyThreshold)} à{" "}
         {formatPercent(duplicateThreshold)}.
       </small>
 
@@ -95,7 +95,7 @@ export function SimilarityRadar({
               {m.status === "archived" ? (
                 <Badge tone="danger">
                   <Icon name="alert" size={12} />
-                  <span>Déjà tenté et abandonné — voir le motif</span>
+                  <span>Déjà tenté et abandonné (voir le motif)</span>
                 </Badge>
               ) : null}
               <small className="muted">

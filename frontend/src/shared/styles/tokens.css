@@ -1,4 +1,4 @@
-/* Design Tokens Apix — palette officielle (#1E293B / #E29B35 / #FAF8F3), WCAG AA/AAA, 100 % Air-Gapped */
+/* Design Tokens Apix : palette officielle (#1E293B / #E29B35 / #FAF8F3), WCAG AA/AAA, 100 % Air-Gapped */
 
 :root {
   /* Typographie (polices .woff2 locales embarquées dans /assets/fonts/) */
@@ -21,7 +21,7 @@
   --apix-amber-200: #f2d6a7;
   --apix-amber-100: #fdf6e9;
 
-  /* Surfaces & bordures (light mode par défaut — fond ivoire chaud #FAF8F3 + cartes blanches) */
+  /* Surfaces & bordures (light mode par défaut : fond ivoire chaud #FAF8F3 + cartes blanches) */
   --color-bg: #faf8f3;
   --color-surface: #ffffff;
   --color-surface-subtle: #f7f4ec;

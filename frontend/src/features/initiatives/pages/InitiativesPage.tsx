@@ -66,8 +66,7 @@ export function InitiativesPage() {
         <div>
           <h1>Projets &amp; Idées</h1>
           <p className="page-subtitle">
-            Catalogue souverain cloisonné par ACL (3 niveaux), paternité horodatée inaltérable et
-            détection de doublons en temps réel.
+            Découvrez les projets en cours, évitez les doublons et proposez vos idées.
           </p>
         </div>
         <button
@@ -134,7 +133,7 @@ export function InitiativesPage() {
             <input
               id="init-search"
               type="search"
-              placeholder="Rechercher par titre, mot-clé, résumé (filtré ACL)…"
+              placeholder="Rechercher un projet par titre, mot-clé ou résumé…"
               value={vm.searchFilter}
               onChange={(e) => vm.setSearchFilter(e.target.value)}
             />
@@ -213,8 +212,7 @@ export function InitiativesPage() {
       ) : (
         <div className="stack-sm">
           <small className="muted" aria-live="polite">
-            <span className="mono">{vm.items.length}</span> initiative(s) accessible(s) selon vos
-            habilitations
+            <span className="mono">{vm.items.length}</span> projet(s) affiché(s)
           </small>
           <div className="grid-2">
             {vm.items.map((it) => {
@@ -290,10 +288,10 @@ export function InitiativesPage() {
       {/* Tiroir latéral droit accessible (reste dans le contexte du catalogue, fermeture Échap) */}
       <Drawer
         open={vm.selectedDetail !== null}
-        title={vm.selectedDetail?.title ?? "Fiche initiative"}
+        title={vm.selectedDetail?.title ?? "Fiche projet"}
         subtitle={
           vm.selectedDetail
-            ? `${vm.selectedDetail.department_name} · Initiée par ${vm.selectedDetail.created_by_name}`
+            ? `${vm.selectedDetail.department_name} · Proposé par ${vm.selectedDetail.created_by_name}`
             : undefined
         }
         headerActions={

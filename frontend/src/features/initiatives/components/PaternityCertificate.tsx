@@ -10,8 +10,7 @@ interface PaternityCertificateProps {
 }
 
 /**
- * Encart sobre type sceau d'horodatage affichant une empreinte SHA-256 déterministe
- * calculée sur `id | created_by | created_at | title` (heure UTC réelle).
+ * Attestation discrète d'antériorité (empreinte SHA-256 calculée localement en UTC).
  */
 export function PaternityCertificate({ detail }: PaternityCertificateProps) {
   const [fingerprint, setFingerprint] = useState<{ full: string; short: string } | null>(null);
@@ -43,26 +42,20 @@ export function PaternityCertificate({ detail }: PaternityCertificateProps) {
   if (!fingerprint) return null;
 
   const utcStamp = formatDateTimeUtc(detail.created_at);
-  const proofText = `⬡ Paternité certifiée · ${detail.created_by_name} · ${utcStamp} UTC · ${fingerprint.short}`;
+  const proofText = `Antériorité certifiée · ${detail.created_by_name} · ${utcStamp} UTC · ${fingerprint.short}`;
 
   return (
-    <div className="paternity-cert">
-      <span>
-        ⬡ Paternité certifiée · <strong>{detail.created_by_name}</strong> · {utcStamp} UTC ·{" "}
-        <span className="mono" title={`SHA-256 complet : ${fingerprint.full}`}>
-          {fingerprint.short}
-        </span>
-      </span>
-      {detail.co_initiators.length > 0 ? (
-        <small className="muted">Co-initiateur(s) préservé(s) après fusion.</small>
-      ) : null}
+    <div className="row-between no-print">
+      <small className="muted" title={`Empreinte de vérification : ${fingerprint.full}`}>
+        Date de dépôt certifiée ({utcStamp} UTC)
+      </small>
       <button
         type="button"
-        className="btn-sm align-start no-print"
+        className="btn-sm ghost"
         onClick={() => void copy(proofText)}
       >
         <Icon name={copied ? "check" : "copy"} size={12} />
-        <span>{copied ? "Copié ✓" : "Copier la preuve d'horodatage"}</span>
+        <span>{copied ? "Preuve copiée" : "Copier la preuve"}</span>
       </button>
     </div>
   );

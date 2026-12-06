@@ -19,7 +19,7 @@ interface CompareColumn {
 }
 
 /**
- * Mode « Double Vue ACL » (split-screen) — réservé au mode `dev_local`.
+ * Mode « Double Vue ACL » (split-screen), réservé au mode `dev_local`.
  * Prouve visuellement le pre-filtering ACL strict sur une même requête.
  */
 export function CompareAclPage() {
@@ -138,7 +138,7 @@ export function CompareAclPage() {
                       </Badge>
                     </div>
                     <small className="muted">
-                      {ex.department_name} · {ex.job_title ?? "—"}
+                      {ex.department_name} · {ex.job_title ?? "-"}
                     </small>
                     {ex.evidence.length > 0 ? (
                       <div className="row mt-1">
@@ -219,7 +219,7 @@ export function CompareAclPage() {
               <option value="">Choisir un utilisateur…</option>
               {devUsers.map((u) => (
                 <option key={u.id} value={u.id}>
-                  {u.full_name} — [{u.group_codes.join(", ")}]
+                  {u.full_name} [{u.group_codes.join(", ")}]
                 </option>
               ))}
             </select>
@@ -230,7 +230,7 @@ export function CompareAclPage() {
               <option value="">Choisir un utilisateur…</option>
               {devUsers.map((u) => (
                 <option key={u.id} value={u.id}>
-                  {u.full_name} — [{u.group_codes.join(", ")}]
+                  {u.full_name} [{u.group_codes.join(", ")}]
                 </option>
               ))}
             </select>

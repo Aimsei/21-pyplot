@@ -83,7 +83,7 @@ def format_validity_label(
     if not is_temporary:
         return "Référence figée"
     if is_expired or (expires_at is not None and expires_at <= now):
-        return "Temporaire — expirée"
+        return "Temporaire (expirée)"
     if expires_at is not None:
         return f"Temporaire (valide jusqu'au {expires_at.strftime('%d/%m/%Y')})"
     return "Temporaire"

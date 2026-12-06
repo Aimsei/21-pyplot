@@ -4,7 +4,6 @@ import { Icon } from "../../../shared/components/Icon";
 import { urgencyLabel } from "../../../shared/services/formatters";
 import type {
   Department,
-  JobDescription,
   QuestionVisibility,
   SecurityGroup,
   UrgencyLevel,
@@ -17,8 +16,6 @@ interface SearchBarProps {
   onQueryChange: (val: string) => void;
   departmentId: string;
   onDepartmentChange: (val: string) => void;
-  jobDescriptionId: string;
-  onJobDescriptionChange: (val: string) => void;
   urgencyLevel: UrgencyLevel;
   onUrgencyChange: (val: UrgencyLevel) => void;
   urgencyLevels: UrgencyLevel[];
@@ -40,7 +37,6 @@ interface SearchBarProps {
   isPrivateEphemeral: boolean;
   onIsPrivateEphemeralChange: (val: boolean) => void;
   departments: Department[];
-  jobDescriptions: JobDescription[];
   loading: boolean;
   onSubmit: (overrideQuery?: string) => void;
 }
@@ -48,27 +44,28 @@ interface SearchBarProps {
 const SAMPLE_PROMPTS: { label: string; prompt: string }[] = [
   {
     label: "Certificat de sécurité",
-    prompt: "Qui peut m'aider à renouveler un certificat de sécurité sur nos serveurs ?",
+    prompt: "Comment renouveler un certificat de sécurité sur nos serveurs ?",
   },
   {
-    label: "Conformité RGPD",
-    prompt: "J'ai une question sur le RGPD et la protection des données personnelles",
+    label: "Conservation données & RGPD",
+    prompt: "Quelle est la durée de conservation des logs et données personnelles (RGPD / CSE) ?",
   },
   {
     label: "Déploiement Docker",
     prompt: "Comment déployer une application avec Docker et Kubernetes ?",
   },
   {
-    label: "API Python & données",
-    prompt: "Besoin d'aide sur une API Python et une base de données PostgreSQL",
+    label: "Recherche PostgreSQL",
+    prompt:
+      "Comment optimiser une base de données PostgreSQL pour rechercher dans 500 000 documents ?",
   },
 ];
 
 /**
- * Barre de recherche simple orientée humain :
- * - Grande zone de message lisible et accueillante
- * - Filtres en français courant, options secondaires repliées
- * - Aucun raccourci clavier technique imposé
+ * Barre de recherche aérée orientée humain :
+ * - Espace généreux pour inviter à poser sa question
+ * - Uniquement « Tous les services » + « Plus d'options » (qui regroupe priorité et confidentialité)
+ * - 4 exemples concrets vérifiés retournant questions proches et collègues pertinents
  */
 export function SearchBar({
   appTitle,
@@ -77,8 +74,6 @@ export function SearchBar({
   onQueryChange,
   departmentId,
   onDepartmentChange,
-  jobDescriptionId,
-  onJobDescriptionChange,
   urgencyLevel,
   onUrgencyChange,
   urgencyLevels,
@@ -100,13 +95,13 @@ export function SearchBar({
   isPrivateEphemeral,
   onIsPrivateEphemeralChange,
   departments,
-  jobDescriptions,
   loading,
   onSubmit,
 }: SearchBarProps) {
   const [showOptions, setShowOptions] = useState(false);
 
   const activeOptionsCount =
+    (urgencyLevel !== "normal" ? 1 : 0) +
     (isTemporary ? 1 : 0) +
     (visibility === "restricted" ? 1 : 0) +
     (isPrivateEphemeral ? 1 : 0) +
@@ -114,13 +109,13 @@ export function SearchBar({
 
   return (
     <section
-      className={compact ? "ask-hero-compact stack-sm" : "ask-hero-wrap honeycomb-bg"}
+      className={compact ? "ask-hero-compact stack" : "ask-hero-wrap honeycomb-bg"}
       aria-label="Recherche de collègues et de questions passées"
     >
       {!compact ? (
-        <div>
+        <div className="ask-hero-heading">
           <h1 className="ask-hero-title">
-            <ApixLogo size={36} showWordmark={false} />
+            <ApixLogo size={40} showWordmark={false} />
             <span>Qui peut vous aider aujourd&apos;hui ?</span>
           </h1>
           <p className="ask-hero-lead">
@@ -144,13 +139,13 @@ export function SearchBar({
           id="ask-prompt-input"
           className={compact ? "prompt-textarea prompt-textarea-compact" : "prompt-textarea"}
           rows={compact ? 3 : 5}
-          placeholder="Ex : Bonjour, je cherche quelqu'un qui connaît la procédure pour renouveler un certificat, ou qui peut répondre à une question RGPD…"
+          placeholder="Ex : Bonjour, je cherche quelqu'un qui sait comment renouveler un certificat, ou qui connaît la durée de conservation des logs…"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
         />
 
         {urgencyLevel === "critical" && requireReasonForCritical ? (
-          <div className="mt-1 mb-0">
+          <div className="mt-2 mb-0">
             <label className="field">
               <span>Pourquoi est-ce urgent ? (obligatoire)</span>
               <input
@@ -179,59 +174,47 @@ export function SearchBar({
               ))}
             </select>
 
-            <select
-              aria-label="Filtrer par métier"
-              className={`prompt-chip-select ${jobDescriptionId ? "prompt-chip-select-active" : ""}`.trim()}
-              value={jobDescriptionId}
-              onChange={(e) => onJobDescriptionChange(e.target.value)}
-            >
-              <option value="">Tous les métiers</option>
-              {jobDescriptions.map((jd) => (
-                <option key={jd.id} value={jd.id}>
-                  {jd.title}
-                </option>
-              ))}
-            </select>
-
-            {urgencyEnabled ? (
-              <select
-                aria-label="Niveau de priorité"
-                className={`prompt-chip-select ${urgencyLevel !== "normal" ? "prompt-chip-select-active" : ""}`.trim()}
-                value={urgencyLevel}
-                onChange={(e) => onUrgencyChange(e.target.value as UrgencyLevel)}
-              >
-                {urgencyLevels.map((lvl) => (
-                  <option key={lvl} value={lvl}>
-                    Priorité : {urgencyLabel(lvl)}
-                  </option>
-                ))}
-              </select>
-            ) : null}
-
             <button
               type="button"
               className="prompt-chip-toggle"
-              aria-expanded={showOptions || visibility === "restricted"}
+              aria-expanded={showOptions || visibility === "restricted" || urgencyLevel !== "normal"}
               aria-pressed={activeOptionsCount > 0}
               onClick={() => setShowOptions((v) => !v)}
             >
-              <Icon name="filter" size={13} />
+              <Icon name="filter" size={14} />
               <span>
                 Plus d&apos;options{activeOptionsCount > 0 ? ` (${activeOptionsCount})` : ""}
               </span>
             </button>
           </div>
 
-          <button type="submit" className="primary" disabled={loading}>
-            <Icon name="search" size={15} />
+          <button type="submit" className="btn-search-primary" disabled={loading}>
+            <Icon name="search" size={16} />
             <span>{loading ? "Recherche…" : "Rechercher"}</span>
+            {!loading ? <Icon name="arrow-right" size={15} /> : null}
           </button>
         </div>
 
-        {showOptions || visibility === "restricted" ? (
+        {showOptions || visibility === "restricted" || urgencyLevel !== "normal" ? (
           <div className="prompt-advanced-panel">
-            {restrictedAllowed ? (
-              <div className="grid-2">
+            <div className="grid-2">
+              {urgencyEnabled ? (
+                <label className="field">
+                  <span>Priorité de la demande</span>
+                  <select
+                    value={urgencyLevel}
+                    onChange={(e) => onUrgencyChange(e.target.value as UrgencyLevel)}
+                  >
+                    {urgencyLevels.map((lvl) => (
+                      <option key={lvl} value={lvl}>
+                        {urgencyLabel(lvl)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+
+              {restrictedAllowed ? (
                 <label className="field">
                   <span>Qui peut voir cette question ?</span>
                   <select
@@ -244,13 +227,13 @@ export function SearchBar({
                     </option>
                   </select>
                 </label>
-              </div>
-            ) : null}
+              ) : null}
+            </div>
 
             {restrictedAllowed && visibility === "restricted" ? (
               <div className="stack-xs">
                 <small>
-                  <strong>Groupes autorisés (obligatoire)</strong> :
+                  <strong>Groupes autorisés (obligatoire) :</strong>
                 </small>
                 <div className="row-md">
                   {securityGroups.map((g) => (
@@ -301,7 +284,7 @@ export function SearchBar({
         className={`prompt-suggestions ${compact ? "prompt-suggestions-inline" : ""}`.trim()}
         aria-label="Exemples de questions"
       >
-        <small className="muted">Exemples :</small>
+        <small className="muted">Essayer un exemple :</small>
         {SAMPLE_PROMPTS.map((sample) => (
           <button
             key={sample.label}

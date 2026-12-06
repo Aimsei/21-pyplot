@@ -58,7 +58,7 @@ export function ProfilePage() {
     segmentTotal,
     Math.round((p.shield.load_7d / Math.max(1, p.weekly_quota_max)) * segmentTotal),
   );
-  const visibilityPercent = Math.round(p.shield.combined_multiplier * 100);
+  const isProtected = p.shield.combined_multiplier < 0.99;
 
   const quickFocusPresets = Array.from(
     new Set(
@@ -78,21 +78,21 @@ export function ProfilePage() {
     {
       value: "open",
       title: "Disponible",
-      description: "Recommandations normales selon vos compétences validées et votre charge.",
+      description: "Vous pouvez recevoir des demandes sur vos sujets.",
       dotClass: "status-dot-open",
     },
     {
       value: "urgent_only",
-      title: "Urgences uniquement",
-      description: "Priorité fortement réduite sur les requêtes standard, joignable si urgence.",
+      title: "Urgences seulement",
+      description: "Vous n'êtes proposé qu'en cas de besoin urgent.",
       dotClass: "status-dot-urgent_only",
     },
     {
       value: "focus",
       title: "Mode Focus",
       description: isFocusInCooldown
-        ? `Carence active jusqu'au ${formatDate(p.focus_cooldown_until)}.`
-        : `Indisponible temporairement (max ${p.max_focus_days_for_role} j, retour auto à échéance).`,
+        ? `Disponible à nouveau dès le ${formatDate(p.focus_cooldown_until)}.`
+        : `Pause temporaire (jusqu'à ${p.max_focus_days_for_role} jours), avec retour automatique.`,
       dotClass: "status-dot-focus",
       disabled: isFocusInCooldown,
     },
@@ -104,14 +104,14 @@ export function ProfilePage() {
         <div className="row-md">
           <AvatarHex name={p.full_name} size="lg" />
           <div className="stack-xs">
-            <h1>Mon profil &amp; Bouclier</h1>
+            <h1>Mon profil</h1>
             <p className="page-subtitle">
-              Votre bouclier anti-sur-sollicitation — vous contrôlez 100 % des sujets sur lesquels
-              vous êtes sollicité.
+              Réglez votre disponibilité et choisissez les sujets sur lesquels vous souhaitez aider
+              vos collègues.
             </p>
             <small className="muted">
-              {p.full_name} · {roleLabel(p.role)} (niv. {p.hierarchy_level}) ·{" "}
-              {p.job_title ?? "Poste non renseigné"} · {p.department_name}
+              {p.full_name} · {roleLabel(p.role)}
+              {p.job_title ? ` · ${p.job_title}` : ""} · {p.department_name}
             </small>
           </div>
         </div>
@@ -132,18 +132,18 @@ export function ProfilePage() {
 
       {vm.error ? <Alert tone="error">{vm.error}</Alert> : null}
 
-      {/* Section « À valider en 1 clic » mise en avant en haut si des compétences attendent */}
+      {/* Compétences proposées en attente de confirmation */}
       {pendingSkills.length > 0 ? (
         <section className="card-amber stack-sm" aria-labelledby="pending-skills-heading">
           <div className="row-between">
             <h2 id="pending-skills-heading">
-              À valider en 1 clic ({pendingSkills.length})
+              Compétences proposées à confirmer ({pendingSkills.length})
             </h2>
-            <Badge tone="amber">Invisibles tant que non validées</Badge>
+            <Badge tone="amber">Invisibles tant que non confirmées</Badge>
           </div>
           <small className="text-secondary">
-            Ces compétences ont été suggérées par les connecteurs internes. Tant que vous ne les
-            validez pas, elles ne sont pas utilisées par le moteur de recherche.
+            Ces sujets vous sont proposés à partir de votre activité. Ils ne seront visibles par vos
+            collègues que si vous les validez.
           </small>
           <div className="stack-sm">
             {pendingSkills.map((s) => (
@@ -151,8 +151,7 @@ export function ProfilePage() {
                 <div className="stack-xs">
                   <strong>{s.skill_name}</strong>
                   <small className="muted">
-                    {s.category} · source <span className="mono">{s.source}</span> · niveau{" "}
-                    {s.proficiency_level}/5
+                    {s.category} · Niveau {s.proficiency_level}/5
                   </small>
                 </div>
                 <div className="row">
@@ -179,18 +178,18 @@ export function ProfilePage() {
         </section>
       ) : null}
 
-      {/* Jauge de charge 7 jours glissants */}
-      <section className="card stack-sm" aria-label="État actuel de votre bouclier">
+      {/* Activité de la semaine */}
+      <section className="card stack-sm" aria-label="Demandes reçues cette semaine">
         <div className="row-between">
-          <h2>Charge reçue sur 7 jours glissants</h2>
+          <h2>Demandes reçues cette semaine</h2>
           <span className="mono">
-            <strong>{p.shield.load_7d}</strong> / {p.weekly_quota_max} sollicitations
+            <strong>{p.shield.load_7d}</strong> sur {p.weekly_quota_max}
           </span>
         </div>
         <div
           className="load-segments"
           role="img"
-          aria-label={`Charge ${p.shield.load_7d} sur ${p.weekly_quota_max} sollicitations cette semaine`}
+          aria-label={`${p.shield.load_7d} demandes reçues sur ${p.weekly_quota_max} cette semaine`}
         >
           {Array.from({ length: segmentTotal }, (_, idx) => (
             <span
@@ -206,13 +205,13 @@ export function ProfilePage() {
           ))}
         </div>
         <small className="text-secondary">
-          {visibilityPercent >= 99
-            ? "Votre visibilité dans les recommandations est actuellement à 100 %."
-            : `Votre visibilité est temporairement réduite à ${visibilityPercent} % pour protéger votre temps (lissage ×${p.shield.combined_multiplier.toFixed(2)}).`}
+          {isProtected
+            ? "Pour préserver votre temps, vous êtes moins souvent proposé cette semaine."
+            : "Tout va bien : vous êtes proposé normalement aux collègues qui cherchent votre aide."}
         </small>
       </section>
 
-      {/* Disponibilité (3 cartes radio cliquables) & quota */}
+      {/* Disponibilité & préférences */}
       <form
         className="card stack"
         onSubmit={(e) => {
@@ -220,12 +219,11 @@ export function ProfilePage() {
           void vm.saveAvailability();
         }}
       >
-        <h2>Disponibilité, mode Focus &amp; volontariat</h2>
+        <h2>Disponibilité</h2>
 
         {isFocusInCooldown && p.focus_cooldown_until ? (
           <Alert tone="warn">
-            Mode Focus en période de carence ({p.focus_cooldown_days} jours entre deux activations
-            selon <code>runtime.yaml</code>). Prochaine activation possible le{" "}
+            Vous venez de terminer un mode Focus. Vous pourrez le réactiver à partir du{" "}
             <strong>{formatDate(p.focus_cooldown_until)}</strong>.
           </Alert>
         ) : null}
@@ -263,8 +261,7 @@ export function ProfilePage() {
           <div className="card-muted stack-sm">
             <div className="row-between">
               <small>
-                <strong>Durée rapide du mode Focus</strong> (plafond rôle :{" "}
-                {p.max_focus_days_for_role} j)
+                <strong>Durée rapide</strong> (max {p.max_focus_days_for_role} jours)
               </small>
               <div className="row">
                 {quickFocusPresets.map((days) => (
@@ -274,7 +271,7 @@ export function ProfilePage() {
                     className="btn-sm"
                     onClick={() => vm.setFocusUntilDate(addDaysDateInput(days))}
                   >
-                    {days} j{days === p.default_focus_days ? " (défaut)" : ""}
+                    {days} j{days === p.default_focus_days ? " (recommandé)" : ""}
                     {days === p.max_focus_days_for_role && days !== p.default_focus_days
                       ? " (max)"
                       : ""}
@@ -283,7 +280,7 @@ export function ProfilePage() {
               </div>
             </div>
             <label className="field">
-              <span>Date de fin du mode Focus (fin de journée UTC incluse)</span>
+              <span>Date de fin du mode Focus</span>
               <input
                 type="date"
                 required
@@ -298,7 +295,7 @@ export function ProfilePage() {
 
         <div className="grid-2">
           <label className="field">
-            <span>Quota hebdomadaire avant lissage ({vm.weeklyQuota} sollicitations / 7 j)</span>
+            <span>Nombre maximum de demandes par semaine ({vm.weeklyQuota})</span>
             <input
               type="number"
               min={1}
@@ -311,8 +308,8 @@ export function ProfilePage() {
             <div className="card-muted row">
               <Icon name="clock" size={16} className="muted" />
               <small className="muted">
-                Délai de carence Focus configuré : <strong>{p.focus_cooldown_days} jours</strong>{" "}
-                entre deux périodes.
+                Un délai de <strong>{p.focus_cooldown_days} jours</strong> est prévu entre deux
+                modes Focus.
               </small>
             </div>
           ) : null}
@@ -325,8 +322,7 @@ export function ProfilePage() {
             onChange={(e) => vm.setIsVolunteer(e.target.checked)}
           />
           <span>
-            Je suis volontaire pour le mode <strong>« Esprit critique »</strong> (challenger des
-            idées d&apos;autres départements avant lancement)
+            J&apos;accepte de donner un regard extérieur sur les projets d&apos;autres équipes
           </span>
         </label>
 
@@ -337,20 +333,18 @@ export function ProfilePage() {
         </div>
       </form>
 
-      {/* Compétences validées & actives (puces/cartes avec niveau visuel 5 points) */}
+      {/* Mes compétences */}
       <section className="card stack">
-        <div className="row-between">
-          <div className="stack-xs">
-            <h2>Compétences validées ({activeSkills.length})</h2>
-            <small className="muted">
-              Découplées de vos projets classifiés : vous remontez sur le savoir-faire sans jamais
-              exposer un projet restreint.
-            </small>
-          </div>
+        <div className="stack-xs">
+          <h2>Mes compétences ({activeSkills.length})</h2>
+          <small className="muted">
+            Vos compétences restent séparées des projets confidentiels : vous pouvez être sollicité
+            sur un savoir-faire sans jamais exposer un dossier sensible.
+          </small>
         </div>
 
         {activeSkills.length === 0 ? (
-          <p className="muted">Aucune compétence validée.</p>
+          <p className="muted">Aucune compétence enregistrée pour le moment.</p>
         ) : (
           <div className="skill-cards-grid">
             {activeSkills.map((s) => (
@@ -360,11 +354,9 @@ export function ProfilePage() {
                     <strong>{s.skill_name}</strong>
                     <LevelDots level={s.proficiency_level} />
                   </div>
-                  <small className="muted">
-                    {s.category} · <span className="mono">{s.source}</span>
-                  </small>
+                  <small className="muted">{s.category}</small>
                   {s.synonyms.length > 0 ? (
-                    <small className="mono muted">{s.synonyms.join(", ")}</small>
+                    <small className="muted">{s.synonyms.join(", ")}</small>
                   ) : null}
                 </div>
                 <div className="row-between">
@@ -396,7 +388,7 @@ export function ProfilePage() {
             onChange={(e) => vm.setNewSkillId(e.target.value)}
             required
           >
-            <option value="">Ajouter une compétence du référentiel…</option>
+            <option value="">Ajouter une compétence…</option>
             {vm.availableToAdd.map((sk) => (
               <option key={sk.id} value={sk.id}>
                 {sk.name} ({sk.category})
@@ -422,13 +414,13 @@ export function ProfilePage() {
         </form>
       </section>
 
-      {/* Compétences masquées repliées par défaut dans un accordéon */}
+      {/* Compétences masquées */}
       <section className="card card-compact">
         <details>
           <summary>
             {hiddenSkills.length} compétence{hiddenSkills.length > 1 ? "s" : ""} masquée
-            {hiddenSkills.length > 1 ? "s" : ""} (exclue{hiddenSkills.length > 1 ? "s" : ""} des
-            recherches — droit à l&apos;oubli métier)
+            {hiddenSkills.length > 1 ? "s" : ""} (non proposée{hiddenSkills.length > 1 ? "s" : ""}{" "}
+            dans les recherches)
           </summary>
           <div className="stack-sm mt-3">
             {hiddenSkills.length === 0 ? (
@@ -438,14 +430,14 @@ export function ProfilePage() {
                 <div key={s.skill_id} className="card-muted row-between">
                   <span className="row">
                     <span>{s.skill_name}</span>
-                    <Badge>Exclue du matching</Badge>
+                    <Badge>Masquée</Badge>
                   </span>
                   <button
                     type="button"
                     className="btn-sm"
                     onClick={() => void vm.toggleHideSkill(s.skill_id, false)}
                   >
-                    Réactiver
+                    Réafficher
                   </button>
                 </div>
               ))

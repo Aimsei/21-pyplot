@@ -314,7 +314,7 @@ async def list_my_solicitations(
                 question_text=(
                     question.question_text
                     if (question is not None and q_visible)
-                    else ("[Contenu masqué — accès restreint]" if question is not None else None)
+                    else ("[Contenu masqué : accès restreint]" if question is not None else None)
                 ),
                 question_status=question.status if (question is not None and q_visible) else None,
                 resolution_notes=(

@@ -56,8 +56,6 @@ export function AskPage({ onOpenFeedback }: AskPageProps) {
         onQueryChange={s.setQuery}
         departmentId={s.departmentId}
         onDepartmentChange={s.setDepartmentId}
-        jobDescriptionId={s.jobDescriptionId}
-        onJobDescriptionChange={s.setJobDescriptionId}
         urgencyLevel={s.urgencyLevel}
         onUrgencyChange={s.setUrgencyLevel}
         urgencyLevels={s.config.urgency_levels}
@@ -79,7 +77,6 @@ export function AskPage({ onOpenFeedback }: AskPageProps) {
         isPrivateEphemeral={s.isPrivateEphemeral}
         onIsPrivateEphemeralChange={s.setIsPrivateEphemeral}
         departments={s.departments}
-        jobDescriptions={s.jobDescriptions}
         loading={s.loading}
         onSubmit={(override) => void s.runSearch(override)}
       />

@@ -1,6 +1,6 @@
 /**
  * Calcul d'une empreinte SHA-256 déterministe pour le certificat de paternité horodaté.
- * Empreinte calculée sur `id | created_by | created_at | title` — zéro dépendance externe.
+ * Empreinte calculée sur `id | created_by | created_at | title`, zéro dépendance externe.
  */
 
 export async function sha256Hex(input: string): Promise<string> {

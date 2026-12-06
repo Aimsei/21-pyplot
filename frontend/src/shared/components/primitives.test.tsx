@@ -51,14 +51,25 @@ describe("SafeLink", () => {
 });
 
 describe("Drawer & ConfirmDialog", () => {
-  it("closes Drawer on Escape key", () => {
+  it("closes Drawer on Escape key and resizes via slider and keyboard separator", () => {
     const onClose = vi.fn();
     render(
       <Drawer open={true} title="Fiche test" onClose={onClose}>
         <p>Contenu</p>
       </Drawer>,
     );
-    expect(screen.getByRole("dialog", { name: "Fiche test" })).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog", { name: "Fiche test" });
+    expect(dialog).toBeInTheDocument();
+    expect(dialog).toHaveClass("drawer-w-3");
+
+    const slider = screen.getByRole("slider", { name: "Largeur du panneau" });
+    fireEvent.change(slider, { target: { value: "8" } });
+    expect(dialog).toHaveClass("drawer-w-8");
+
+    const separator = screen.getByRole("separator", { name: "Redimensionner le panneau" });
+    fireEvent.keyDown(separator, { key: "ArrowLeft" });
+    expect(dialog).toHaveClass("drawer-w-9");
+
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
   });

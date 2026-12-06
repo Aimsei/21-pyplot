@@ -200,7 +200,7 @@ export function FeedbackPage() {
                           </button>
                         </div>
                       ) : sol.was_useful === null ? (
-                        "—"
+                        "-"
                       ) : sol.was_useful ? (
                         "Oui"
                       ) : (

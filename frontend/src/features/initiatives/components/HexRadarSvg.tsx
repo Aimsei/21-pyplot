@@ -102,7 +102,7 @@ export function HexRadarSvg({
             strokeWidth="1.2"
             onClick={() => onInspect(p.match.initiative_id)}
           >
-            <title>{`${p.match.title} — ${Math.round(p.match.similarity_score * 100)}% · ${p.match.status_label}${p.isArchived ? " (archivé)" : ""}`}</title>
+            <title>{`${p.match.title} (${Math.round(p.match.similarity_score * 100)}%) · ${p.match.status_label}${p.isArchived ? " (archivé)" : ""}`}</title>
           </circle>
           {p.isArchived ? (
             <text x={p.x} y={p.y - 9} textAnchor="middle" fontSize="7" fill="#64748b">

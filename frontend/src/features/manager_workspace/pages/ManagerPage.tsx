@@ -255,7 +255,7 @@ export function ManagerPage() {
                             <small key={m.initiative_id} className="text-secondary">
                               • <strong>{m.title}</strong> ({formatPercent(m.similarity_score)} ·{" "}
                               {m.status_label})
-                              {m.archive_reason ? ` — motif : ${m.archive_reason}` : ""}
+                              {m.archive_reason ? ` · Motif : ${m.archive_reason}` : ""}
                             </small>
                           ))}
                         </>
@@ -399,12 +399,11 @@ export function ManagerPage() {
                   return (
                     <tr key={u.id}>
                       <td>
-                        <div className="row">
+                        <div className="user-cell">
                           <AvatarHex name={u.full_name} size="sm" />
-                          <div>
-                            <strong>{u.full_name}</strong>
-                            <br />
-                            <small className="mono muted">{u.email}</small>
+                          <div className="user-cell-info">
+                            <span className="user-cell-name">{u.full_name}</span>
+                            <small className="user-cell-email mono">{u.email}</small>
                           </div>
                         </div>
                       </td>
@@ -415,9 +414,9 @@ export function ManagerPage() {
                       <td>
                         {u.department_name}
                         <br />
-                        <small className="muted">{u.job_title ?? "—"}</small>
+                        <small className="muted">{u.job_title ?? "-"}</small>
                       </td>
-                      <td className="mono">{u.group_codes.join(", ") || "—"}</td>
+                      <td className="mono">{u.group_codes.join(", ") || "-"}</td>
                       <td>
                         <div className="stack-xs">
                           <div className="row-nowrap">
@@ -480,7 +479,7 @@ export function ManagerPage() {
                 {vm.users.map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.full_name} ({u.department_name})
-                    {u.departure_date ? ` — Départ ${formatDate(u.departure_date)}` : ""}
+                    {u.departure_date ? ` · Départ ${formatDate(u.departure_date)}` : ""}
                   </option>
                 ))}
               </select>
@@ -501,9 +500,10 @@ export function ManagerPage() {
                 <div className="row-md">
                   <AvatarHex name={vm.handoverKit.full_name} size="lg" />
                   <div className="stack-xs">
-                    <h2>Kit de passation — {vm.handoverKit.full_name}</h2>
+                    <h2>Kit de passation : {vm.handoverKit.full_name}</h2>
                     <small className="text-secondary">
-                      {vm.handoverKit.job_title ?? "—"} · {vm.handoverKit.department_name}
+                      {vm.handoverKit.job_title ? `${vm.handoverKit.job_title} · ` : ""}
+                      {vm.handoverKit.department_name}
                       {vm.handoverKit.departure_date
                         ? ` · Départ prévu le ${formatDate(vm.handoverKit.departure_date)}`
                         : ""}
@@ -545,7 +545,7 @@ export function ManagerPage() {
                   <ul className="clean-list">
                     {vm.handoverKit.initiatives.map((it) => (
                       <li key={it.id}>
-                        <strong>{it.title}</strong> — <Badge tone="info">{it.status}</Badge>{" "}
+                        <strong>{it.title}</strong> · <Badge tone="info">{it.status}</Badge>{" "}
                         <small className="muted">({it.roles.join(", ")})</small>
                       </li>
                     ))}
@@ -601,9 +601,13 @@ export function ManagerPage() {
                         {vm.handoverKit.suggested_successors.map((s) => (
                           <tr key={s.user_id}>
                             <td>
-                              <strong>{s.full_name}</strong>
-                              <br />
-                              <small className="muted">{s.job_title ?? "—"}</small>
+                              <div className="user-cell">
+                                <AvatarHex name={s.full_name} size="sm" />
+                                <div className="user-cell-info">
+                                  <span className="user-cell-name">{s.full_name}</span>
+                                  <small className="user-cell-email">{s.job_title ?? "-"}</small>
+                                </div>
+                              </div>
                             </td>
                             <td>
                               {s.department_name}{" "}

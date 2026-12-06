@@ -55,20 +55,20 @@ export function AdminConfigPage() {
     }
   };
 
-  if (vm.loading) return <SkeletonList count={4} label="Chargement des diagnostics…" />;
+  if (vm.loading) return <SkeletonList count={4} label="Chargement des données…" />;
 
   return (
     <div className="stack">
       <header className="page-header">
         <div>
-          <h1>Configuration Runtime &amp; Conformité RGPD/CSE</h1>
+          <h1>Administration &amp; Conformité</h1>
           <p className="page-subtitle">
-            Visualisation lecture seule de <code>build.yaml</code> (figé au build) et{" "}
-            <code>runtime.yaml</code> (monté en volume Docker). Aucun secret n&apos;est exposé.
+            Suivez les échanges anonymisés entre équipes, vérifiez la santé de la plateforme et
+            pilotez la conformité RGPD.
           </p>
         </div>
         <button type="button" onClick={() => void vm.reload()}>
-          Rafraîchir
+          Actualiser
         </button>
       </header>
 
@@ -76,141 +76,61 @@ export function AdminConfigPage() {
 
       {vm.diagnostics ? (
         <>
-          {/* Cartes de statut santé */}
-          <section className="grid-4" aria-label="Santé des services locaux">
+          {/* Statut plateforme simplifié */}
+          <section className="grid-4" aria-label="État de la plateforme">
             <div className="card-kpi">
-              <span className="card-kpi-label">PostgreSQL</span>
+              <span className="card-kpi-label">Base de données</span>
               <div className="mt-1">
                 <Badge tone={vm.diagnostics.db_status === "ok" ? "ok" : "danger"}>
-                  {vm.diagnostics.db_status}
+                  {vm.diagnostics.db_status === "ok" ? "Opérationnelle" : vm.diagnostics.db_status}
                 </Badge>
               </div>
             </div>
             <div className="card-kpi">
-              <span className="card-kpi-label">Extension pgvector</span>
+              <span className="card-kpi-label">Moteur de recherche local</span>
               <div className="mt-1">
-                <Badge tone={vm.diagnostics.pgvector_enabled ? "ok" : "danger"}>
-                  {vm.diagnostics.pgvector_enabled ? "Actif" : "Absent"}
-                </Badge>
-              </div>
-            </div>
-            <div className="card-kpi">
-              <span className="card-kpi-label">Embeddings offline</span>
-              <div className="mt-1">
-                {vm.diagnostics.embeddings ? (
-                  <Badge tone="ok">
-                    {vm.diagnostics.embeddings.provider} · {vm.diagnostics.embeddings.dimension}d
-                  </Badge>
+                {vm.diagnostics.embeddings && vm.diagnostics.pgvector_enabled ? (
+                  <Badge tone="ok">Actif (hors ligne)</Badge>
                 ) : (
                   <Badge tone="danger">Indisponible</Badge>
                 )}
               </div>
-              {vm.diagnostics.embeddings ? (
-                <small className="mono muted mt-1">{vm.diagnostics.embeddings.model}</small>
-              ) : null}
             </div>
             <div className="card-kpi">
               <span className="card-kpi-label">Garantie CSE</span>
               <div className="mt-1">
                 <Badge tone={vm.diagnostics.individual_rankings_exposed ? "warn" : "info"}>
                   {vm.diagnostics.individual_rankings_exposed
-                    ? "Actif"
-                    : "0 classement individuel"}
+                    ? "Classement actif"
+                    : "Aucun classement individuel"}
+                </Badge>
+              </div>
+            </div>
+            <div className="card-kpi">
+              <span className="card-kpi-label">Purge nominative</span>
+              <div className="mt-1">
+                <Badge tone={vm.diagnostics.solicitations_pending_purge > 0 ? "warn" : "ok"}>
+                  {vm.diagnostics.solicitations_pending_purge === 0
+                    ? "À jour"
+                    : `${vm.diagnostics.solicitations_pending_purge} à purger`}
                 </Badge>
               </div>
             </div>
           </section>
 
-          <section className="card card-compact row" aria-label="Volumétrie locale">
-            {Object.entries(vm.diagnostics.totals).map(([k, v]) => (
-              <span key={k} className="badge">
-                <span>{k} :</span>
-                <strong className="mono">{v}</strong>
-              </span>
-            ))}
-          </section>
-
-          {/* Conformité RGPD/CSE avec dialogue de confirmation avant purge */}
-          <section className="card stack-sm">
-            <h2>Conformité RGPD/CSE &amp; Maintenance</h2>
-            <div className="row-between">
-              <div className="row-md">
-                <span>
-                  Éligibles à la purge nominative (&gt; {config.solicitation_nominative_ttl_days} j)
-                  :{" "}
-                  <Badge
-                    tone={vm.diagnostics.solicitations_pending_purge > 0 ? "warn" : "ok"}
-                  >
-                    {vm.diagnostics.solicitations_pending_purge}
-                  </Badge>
-                </span>
-                <span>
-                  Déjà anonymisées :{" "}
-                  <Badge tone="info">{vm.diagnostics.solicitations_anonymized}</Badge>
-                </span>
-              </div>
-              {user?.is_admin ? (
-                <div className="row">
-                  <button
-                    type="button"
-                    className="danger"
-                    disabled={vm.busy}
-                    onClick={() => setPurgeDialogOpen(true)}
-                  >
-                    <Icon name="shield" size={15} />
-                    <span>Exécuter la purge RGPD</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={vm.busy}
-                    onClick={() => void vm.triggerMaintenance()}
-                  >
-                    Exécuter maintenance &amp; agrégats
-                  </button>
-                </div>
-              ) : (
-                <small className="muted">
-                  Déclenchement manuel réservé au rôle Administrateur.
-                </small>
-              )}
-            </div>
-          </section>
-
-          <section className="card stack-sm">
-            <h2>Connecteurs entrants SI (couche 20 %)</h2>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Connecteur</th>
-                    <th>Activé</th>
-                    <th>Planification (cron)</th>
-                    <th>État</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {vm.diagnostics.inbound_connectors.map((c) => (
-                    <tr key={c.name}>
-                      <td className="mono">{c.name}</td>
-                      <td>
-                        <Badge tone={c.enabled ? "ok" : "neutral"}>
-                          {c.enabled ? "Oui" : "Non"}
-                        </Badge>
-                      </td>
-                      <td className="mono">{c.schedule_cron}</td>
-                      <td className="mono">{c.status}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
+          {/* La Ruche des Relations en vedette */}
           <section className="card stack">
-            <h2>La Ruche des Relations — Flux inter-départements anonymisés</h2>
+            <div className="stack-xs">
+              <h2>La Ruche des échanges</h2>
+              <small className="muted">
+                Vue anonymisée de l&apos;entraide entre services (aucun nom de personne n&apos;est
+                affiché).
+              </small>
+            </div>
             {vm.diagnostics.recent_department_flows.length === 0 ? (
               <p className="muted mb-0">
-                Aucun agrégat calculé pour l&apos;instant (exécutez la tâche de maintenance).
+                Aucun échange agrégé pour le moment. Lancez la mise à jour des statistiques
+                ci-dessous.
               </p>
             ) : (
               <HiveFlowGraph
@@ -220,7 +140,7 @@ export function AdminConfigPage() {
             )}
             {sortedFlows.length > 0 ? (
               <details>
-                <summary>Données brutes agrégées (tableau triable — {sortedFlows.length})</summary>
+                <summary>Voir le tableau détaillé ({sortedFlows.length} lignes)</summary>
                 <div className="table-wrap mt-2">
                   <table>
                     <thead>
@@ -240,19 +160,19 @@ export function AdminConfigPage() {
                             className="th-sort-btn"
                             onClick={() => toggleSort("source_department_name")}
                           >
-                            Source{" "}
+                            Service demandeur{" "}
                             {sortKey === "source_department_name" ? (sortDesc ? "↓" : "↑") : ""}
                           </button>
                         </th>
-                        <th>Cible</th>
-                        <th>Compétence</th>
+                        <th>Service aidant</th>
+                        <th>Sujet</th>
                         <th>
                           <button
                             type="button"
                             className="th-sort-btn"
                             onClick={() => toggleSort("solicitation_count")}
                           >
-                            Volume {sortKey === "solicitation_count" ? (sortDesc ? "↓" : "↑") : ""}
+                            Échanges {sortKey === "solicitation_count" ? (sortDesc ? "↓" : "↑") : ""}
                           </button>
                         </th>
                         <th>
@@ -261,10 +181,10 @@ export function AdminConfigPage() {
                             className="th-sort-btn"
                             onClick={() => toggleSort("resolved_count")}
                           >
-                            Résolues {sortKey === "resolved_count" ? (sortDesc ? "↓" : "↑") : ""}
+                            Résolus {sortKey === "resolved_count" ? (sortDesc ? "↓" : "↑") : ""}
                           </button>
                         </th>
-                        <th>Redirigées</th>
+                        <th>Redirigés</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -273,7 +193,7 @@ export function AdminConfigPage() {
                           <td className="mono">{f.period_week}</td>
                           <td>{f.source_department_name}</td>
                           <td>{f.target_department_name}</td>
-                          <td>{f.skill_name ?? "—"}</td>
+                          <td>{f.skill_name ?? "-"}</td>
                           <td>
                             <div className="progress-inline-cell">
                               <progress
@@ -294,40 +214,111 @@ export function AdminConfigPage() {
               </details>
             ) : null}
           </section>
+
+          {/* Conformité RGPD & maintenance */}
+          <section className="card stack-sm">
+            <h2>Conformité RGPD &amp; Maintenance</h2>
+            <div className="row-between">
+              <div className="row-md">
+                <span>
+                  À anonymiser (&gt; {config.solicitation_nominative_ttl_days} jours) :{" "}
+                  <Badge
+                    tone={vm.diagnostics.solicitations_pending_purge > 0 ? "warn" : "ok"}
+                  >
+                    {vm.diagnostics.solicitations_pending_purge}
+                  </Badge>
+                </span>
+                <span>
+                  Déjà anonymisées :{" "}
+                  <Badge tone="info">{vm.diagnostics.solicitations_anonymized}</Badge>
+                </span>
+              </div>
+              {user?.is_admin ? (
+                <div className="row">
+                  <button
+                    type="button"
+                    className="danger btn-sm"
+                    disabled={vm.busy}
+                    onClick={() => setPurgeDialogOpen(true)}
+                  >
+                    <Icon name="shield" size={14} />
+                    <span>Lancer la purge RGPD</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-sm"
+                    disabled={vm.busy}
+                    onClick={() => void vm.triggerMaintenance()}
+                  >
+                    Actualiser les statistiques
+                  </button>
+                </div>
+              ) : (
+                <small className="muted">Réservé aux administrateurs.</small>
+              )}
+            </div>
+          </section>
         </>
       ) : null}
 
+      {/* Règles & paramètres techniques */}
       {vm.activeConfig ? (
         <section className="card stack">
-          <h2>Configuration runtime.yaml (modèle 80/20)</h2>
+          <h2>Règles actives de l&apos;organisation</h2>
           <RuntimeConfigVisualizer activeConfig={vm.activeConfig} />
-          <details>
-            <summary>Configuration BUILD embarquée (JSON brut, figée au build)</summary>
-            <pre className="code-block mt-2">
-              {JSON.stringify(vm.activeConfig.build, null, 2)}
-            </pre>
-          </details>
+          {vm.diagnostics ? (
+            <details>
+              <summary>
+                Connecteurs internes ({vm.diagnostics.inbound_connectors.length})
+              </summary>
+              <div className="table-wrap mt-2">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Connecteur</th>
+                      <th>Activé</th>
+                      <th>Fréquence</th>
+                      <th>État</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {vm.diagnostics.inbound_connectors.map((c) => (
+                      <tr key={c.name}>
+                        <td className="mono">{c.name}</td>
+                        <td>
+                          <Badge tone={c.enabled ? "ok" : "neutral"}>
+                            {c.enabled ? "Oui" : "Non"}
+                          </Badge>
+                        </td>
+                        <td className="mono">{c.schedule_cron}</td>
+                        <td className="mono">{c.status}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          ) : null}
         </section>
       ) : null}
 
       <ConfirmDialog
         open={purgeDialogOpen}
-        title="Confirmer la purge nominative RGPD/CSE ?"
+        title="Confirmer la purge RGPD ?"
         tone="danger"
-        confirmLabel="Lancer la purge RGPD"
+        confirmLabel="Lancer la purge"
         confirmDisabled={vm.busy}
         description={
           <>
-            Cette opération irréversible anonymise les identifiants nominatifs (
-            <code>requester_id</code> et <code>target_user_id</code>) des sollicitations antérieures
-            au TTL configuré (<strong>{config.solicitation_nominative_ttl_days} jours</strong>).
+            Cette action anonymise définitivement les noms associés aux demandes de plus de{" "}
+            <strong>{config.solicitation_nominative_ttl_days} jours</strong>.
             <br />
             <br />
-            Lignes actuellement éligibles :{" "}
+            Demandes concernées :{" "}
             <strong className="mono">
               {vm.diagnostics?.solicitations_pending_purge ?? 0}
             </strong>
-            . Les agrégats départementaux anonymisés sont préservés.
+            . Les statistiques globales entre services sont conservées.
           </>
         }
         onCancel={() => setPurgeDialogOpen(false)}

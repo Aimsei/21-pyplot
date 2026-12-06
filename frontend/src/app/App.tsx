@@ -61,7 +61,7 @@ function AppContent() {
   // Titre onglet navigateur piloté dynamiquement par la config build/runtime
   useEffect(() => {
     if (config?.app_title) {
-      document.title = `${config.app_title} — ${config.organization_name}`;
+      document.title = `${config.app_title} · ${config.organization_name}`;
     }
   }, [config?.app_title, config?.organization_name]);
 

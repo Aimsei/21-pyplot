@@ -40,7 +40,7 @@ export function HexGauge({ score, label, topScore }: HexGaugeProps) {
     <span
       className="hex-gauge"
       role="img"
-      aria-label={`Score ${score.toFixed(3)} — ${qualitativeLabel}`}
+      aria-label={`Score ${score.toFixed(3)} : ${qualitativeLabel}`}
       title={`Score exact : ${score.toFixed(3)}`}
     >
       <span className="hex-gauge-label">{qualitativeLabel}</span>

@@ -115,7 +115,7 @@ export function ContactModal({
     await copy(draftMessage);
     onConfirmChannel?.(activeLink.channel);
     toast.push(
-      `Message copié — collez-le dans ${CHANNEL_DISPLAY_NAME[activeLink.channel]} (Ctrl+V).`,
+      `Message copié : collez-le dans ${CHANNEL_DISPLAY_NAME[activeLink.channel]} (Ctrl+V).`,
       "ok",
     );
     window.open(targetUrl, "_blank", "noopener,noreferrer");

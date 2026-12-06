@@ -107,10 +107,10 @@ export function InitiativeForm({
       <div className="stack-xs">
         <h2>Déposer une idée ou un projet</h2>
         <small className="muted">
-          Paternité horodatée de façon inaltérable dès la soumission.{" "}
+          Votre proposition est datée dès l&apos;enregistrement.{" "}
           {managerValidationRequired && !isManagerOrAdmin
-            ? "Selon la configuration runtime, l'idée passera en file de validation manager."
-            : "Publication directe activée."}
+            ? "Elle sera soumise à validation par votre manager."
+            : "Elle sera visible immédiatement."}
         </small>
       </div>
 
@@ -142,7 +142,7 @@ export function InitiativeForm({
 
         <label className="field">
           <span>
-            Description détaillée (optionnelle — masquée hors groupes si Résumé seul / Restreint)
+            Description détaillée (optionnelle, masquée aux non-membres si accès limité)
           </span>
           <textarea
             rows={4}
@@ -153,12 +153,12 @@ export function InitiativeForm({
         </label>
       </div>
 
-      {/* Bloc 2 : Confidentialité & ACL */}
+      {/* Bloc 2 : Confidentialité */}
       <div className="form-section">
-        <span className="form-section-title">2. Confidentialité &amp; gouvernance ACL</span>
+        <span className="form-section-title">2. Visibilité &amp; équipe</span>
         <div className="grid-2">
           <label className="field">
-            <span>Niveau de confidentialité (ACL)</span>
+            <span>Visibilité</span>
             <select
               value={visibility}
               onChange={(e) => onVisibilityChange(e.target.value as VisibilityLevel)}
@@ -219,7 +219,7 @@ export function InitiativeForm({
                       onChange={() => onSelectedGroupIdsChange(toggleId(selectedGroupIds, g.id))}
                     />
                     <span>
-                      <span className="mono">{g.code}</span> — {g.name}
+                      <span className="mono">{g.code}</span> : {g.name}
                       {memberOf ? " (habilité)" : ""}
                     </span>
                   </label>

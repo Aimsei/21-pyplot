@@ -52,7 +52,7 @@ function sourceIcon(src: string): IconName {
 }
 
 /**
- * Carte collègue recommandée — sobre et lisible :
+ * Carte collègue recommandée, sobre et lisible :
  * identité, disponibilité, projets/compétences pertinents (sans scores chiffrés ni jargon technique)
  * et action directe de mise en relation.
  */
@@ -66,7 +66,7 @@ export function ExpertCard({
   onRequestContact,
   onToggleContact,
 }: ExpertCardProps) {
-  // Ne conserve que les éléments concrets et compréhensibles (projets, compétences, poste — pas de rerouting)
+  // Ne conserve que les éléments concrets et compréhensibles (projets, compétences, poste, sans rerouting)
   const visibleEvidence = expert.evidence.filter((ev) => ev.source !== "rerouting").slice(0, 5);
 
   return (
@@ -93,7 +93,7 @@ export function ExpertCard({
 
       {expert.shield.is_heavily_solicited && alternativeExpertName ? (
         <small className="text-warn">
-          Très sollicité cette semaine — vous pouvez aussi contacter{" "}
+          Très sollicité cette semaine, vous pouvez aussi contacter{" "}
           <strong>{alternativeExpertName}</strong>.
         </small>
       ) : null}

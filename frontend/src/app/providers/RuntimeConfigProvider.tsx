@@ -22,7 +22,7 @@ export function RuntimeConfigProvider({ children }: { children: ReactNode }) {
     try {
       const data = await apiRequest<PublicRuntimeConfig>("/config/public");
       setConfig(data);
-      document.title = `${data.app_title} — ${data.organization_name}`;
+      document.title = `${data.app_title} · ${data.organization_name}`;
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {

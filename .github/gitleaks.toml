@@ -1,0 +1,8 @@
+title = "gitleaks config — Apix (relations-platform)"
+
+[allowlist]
+  description = "Faux positifs autorisés (exemples de démo non sensibles)"
+  paths = [
+    '''config/runtime/runtime\.dev\.yaml''',
+    '''\.env\.example''',
+  ]

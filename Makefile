@@ -1,4 +1,4 @@
-.PHONY: dev dev-light down logs lint fmt typecheck test check migrate seed purge-gdpr maintenance validate-config
+.PHONY: dev dev-light down logs install-backend install-frontend lint fmt typecheck test check migrate seed purge-gdpr maintenance validate-config
 
 COMPOSE_DEV := docker compose -f docker-compose.yml
 
@@ -13,6 +13,12 @@ down:
 
 logs:
 	$(COMPOSE_DEV) logs -f
+
+install-backend:
+	cd backend && uv sync --group dev
+
+install-frontend:
+	cd frontend && pnpm install
 
 lint:
 	cd backend && uv run ruff check .

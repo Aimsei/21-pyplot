@@ -1,0 +1,36 @@
+# ============================================================
+# Configuration BUILD — Modèle documenté (Compilation & Empaquetage)
+# ============================================================
+# Utilisée UNIQUEMENT lors du `docker build` (jamais de secret,
+# aucun mot de passe, aucune URL interne client, ni règle métier runtime).
+# Profils supportés : "dev" | "prod" | "airgapped"
+# ============================================================
+
+app:
+  name: "relations-platform"
+  version: "0.1.0"
+  environment_profile: "airgapped"   # dev | prod | airgapped
+
+embedding:
+  provider: "sentence_transformers"  # hash_local | fastembed | sentence_transformers
+  model_name: "BAAI/bge-m3"          # dev: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+  dimension: 1024                    # 1024 pour BAAI/bge-m3, 384 pour MiniLM-L12-v2 / hash_local
+  device: "cpu"                      # cpu | cuda
+  max_seq_length: 512
+  normalize_embeddings: true
+  cache_dir: "/models"               # Pré-rempli au build par prefetch_model.py
+  offline_at_runtime: true           # Obligatoire en airgapped (HF_HUB_OFFLINE=1)
+
+connectors_build:
+  enable_ldap_driver: false          # true pour embarquer ldap3 à la compilation
+  enable_kerberos: false
+  enable_sharepoint_sdk: false
+
+ports:
+  backend_internal: 8000
+  embeddings_internal: 8001
+  frontend_http: 8080
+  db_internal: 5432
+
+branding:
+  default_app_title: "Apix"

@@ -73,6 +73,8 @@ services:
     build:
       context: ../..
       dockerfile: deploy/docker/frontend.Dockerfile
+      args:
+        VITE_BASE_PATH: ${VITE_BASE_PATH:-/}
     depends_on:
       backend:
         condition: service_healthy

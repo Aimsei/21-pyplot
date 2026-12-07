@@ -1,6 +1,20 @@
-/** Client HTTP générique vers `/api/v1` (gère X-Dev-User-Id en mode dev_local). */
+/** Client HTTP générique vers `/api/v1` (gère X-Dev-User-Id et un préfixe Vite `BASE_URL`). */
 
 const DEV_USER_STORAGE_KEY = "relations_dev_user_id";
+
+export function normalizeBasePrefix(baseUrl: string | undefined): string {
+  if (!baseUrl || baseUrl === "/") {
+    return "";
+  }
+  const trimmed = baseUrl.replace(/\/+$/, "");
+  return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+}
+
+export function buildApiUrl(path: string, baseUrl: string | undefined = import.meta.env.BASE_URL): string {
+  const prefix = normalizeBasePrefix(baseUrl);
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  return `${prefix}/api/v1${normalizedPath}`;
+}
 
 export class ApiError extends Error {
   status: number;

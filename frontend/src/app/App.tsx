@@ -11,6 +11,7 @@ import { ApixLogo } from "../shared/components/ApixLogo";
 import { ToastProvider } from "../shared/components/ToastProvider";
 import { useSidebarBadges } from "../shared/hooks/useSidebarBadges";
 import { useTheme } from "../shared/hooks/useTheme";
+import { normalizeBasePrefix } from "../shared/services/apiClient";
 import { Layout, type AppRoute } from "./Layout";
 import { AuthProvider, useAuth } from "./providers/AuthProvider";
 import {
@@ -29,6 +30,21 @@ const ROUTE_PATHS: Record<AppRoute, string> = {
   admin: "/admin",
   compareAcl: "/compare-acl",
 };
+
+const BASE_PREFIX = normalizeBasePrefix(import.meta.env.BASE_URL);
+
+function stripBase(pathname: string): string {
+  if (BASE_PREFIX && pathname.startsWith(BASE_PREFIX)) {
+    const rest = pathname.slice(BASE_PREFIX.length);
+    return rest.startsWith("/") ? rest : `/${rest}`;
+  }
+  return pathname;
+}
+
+function withBase(routePath: string): string {
+  if (!BASE_PREFIX) return routePath;
+  return routePath === "/" ? `${BASE_PREFIX}/` : `${BASE_PREFIX}${routePath}`;
+}
 
 function parseRoute(pathname: string): AppRoute {
   const rel = pathname.startsWith(`${BASE_PATH}/`) ? pathname.slice(BASE_PATH.length) : pathname;

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ApiError,
   apiRequest,
+  buildApiUrl,
   getErrorMessage,
   getStoredDevUserId,
   setStoredDevUserId,
@@ -86,5 +87,12 @@ describe("apiClient", () => {
     expect(await apiRequest<undefined>("/noop", { method: "DELETE" })).toBeUndefined();
     expect(getErrorMessage(new Error("Boom"))).toBe("Boom");
     expect(getErrorMessage("non-error")).toBe("Une erreur inattendue est survenue.");
+  });
+
+  it("préfixe correctement les URLs API selon BASE_URL (racine ou sous-chemin)", () => {
+    expect(buildApiUrl("/health", "/")).toBe("/api/v1/health");
+    expect(buildApiUrl("health", undefined)).toBe("/api/v1/health");
+    expect(buildApiUrl("/health", "/apix/")).toBe("/apix/api/v1/health");
+    expect(buildApiUrl("/search/ask", "/demo/apix")).toBe("/demo/apix/api/v1/search/ask");
   });
 });

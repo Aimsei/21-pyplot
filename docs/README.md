@@ -1,16 +1,16 @@
-# Documentation du projet **Apix**
+# **Apix** Documentation
 
-Index de la documentation technique, produit, design et sécurité du dépôt.
+Technical, product, architecture, security, and design documentation index.
 
-## Documents de référence
+## Reference Documents
 
-- [document_reference_complet.md](document_reference_complet.md) : vision produit, règles métier, gouvernance 80/20, parcours utilisateurs, modèle de données et formule de scoring explicable.
-- [architecture_code_repo.md](architecture_code_repo.md) : structure du monorepo, topologie Docker (4 conteneurs), séparation Build / Runtime et responsabilités des modules backend et features frontend.
-- [securite_conformite_rgpd.md](securite_conformite_rgpd.md) : défense en profondeur, souveraineté *Air-Gapped*, pre-filtering ACL (3 niveaux), matrice RBAC/ABAC et conformité RGPD / CSE.
-- [design_ui_ux_apix.md](design_ui_ux_apix.md) : identité visuelle Apix, direction artistique, tokens CSS, polices locales auto-hébergées et accessibilité.
+- [product_reference.md](product_reference.md): product vision, business rules, 80/20 governance model, user journeys, data model, and white-box scoring formula.
+- [architecture.md](architecture.md): monorepo layout, 4-container Docker topology, Build vs Runtime separation, and responsibilities of the 10 backend modules and 6 frontend feature slices.
+- [security_and_compliance.md](security_and_compliance.md): defense-in-depth architecture, Air-Gapped sovereignty, 3-tier ACL pre-filtering, RBAC/ABAC matrix, and GDPR / works council compliance.
+- [design_system.md](design_system.md): Apix visual identity, hexagonal branding, CSS design tokens, self-hosted Air-Gapped typography, and accessibility guidelines.
 
-## Parcours de lecture recommandés
+## Recommended Reading Paths
 
-- **Développeur / Architecte** : `architecture_code_repo.md` -> `document_reference_complet.md`
-- **Sécurité / Conformité (RSSI, DPO, CSE)** : `securite_conformite_rgpd.md`
-- **Design / Frontend** : `design_ui_ux_apix.md`
+- **Engineer / Architect**: `architecture.md` -> `product_reference.md`
+- **Security / Compliance (CISO, DPO)**: `security_and_compliance.md`
+- **Design / Frontend**: `design_system.md`

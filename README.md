@@ -1,192 +1,174 @@
-# Plateforme Souveraine d'Architecture de Relations (MVP)
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="frontend/public/logo-apix-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="frontend/public/logo-apix-light.svg" />
+    <img alt="Apix" src="frontend/public/logo-apix-light.svg" width="220" />
+  </picture>
 
-Plateforme interne **100 % locale, Air-Gapped ready et sans LLM génératif** de mise en relation d'experts, d'apprentissage organisationnel par rerouting et de détection temps réel de doublons/synergies de projets.
+  <h3>Plateforme interne souveraine de mise en relation d'experts et de synergies de projets</h3>
+  <p>
+    <strong>100 % locale · Air-Gapped ready · Zéro LLM génératif · Cloisonnement ACL strict · Conformité RGPD / CSE</strong>
+  </p>
 
-> Documentation de cadrage complète :
-> - [Document de référence produit & technique](docs/document_reference_complet.md)
-> - [Architecture du code & organisation du dépôt](docs/architecture_code_repo.md)
+  <p>
+    <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" />
+    <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-async-009688?logo=fastapi&logoColor=white" />
+    <img alt="React 19" src="https://img.shields.io/badge/React-19%20%2B%20TypeScript-61DAFB?logo=react&logoColor=1E293B" />
+    <img alt="PostgreSQL 16 + pgvector" src="https://img.shields.io/badge/PostgreSQL-16%20%2B%20pgvector-4169E1?logo=postgresql&logoColor=white" />
+    <img alt="Docker Compose" src="https://img.shields.io/badge/Docker-Air--Gapped-2496ED?logo=docker&logoColor=white" />
+    <img alt="License" src="https://img.shields.io/badge/License-GPLv3-E29B35" />
+  </p>
+</div>
 
 ---
 
-## Principes clés
+## En bref
 
-- **Zéro LLM génératif / 100 % souverain :** embeddings *open-weights* exécutés localement (`BAAI/bge-m3` en prod, `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` en dev, ou `hash_local` sans téléchargement pour la CI). Aucun appel réseau externe au runtime (`HF_HUB_OFFLINE=1`, réseau Docker `internal: true`).
-- **Séparation 80 % cœur / 20 % configuration Runtime :** aucune règle client codée en dur. Toute gouvernance est pilotée par `runtime.yaml` monté en lecture seule et validé *fail-fast* par Pydantic v2 au démarrage.
-- **Cloisonnement ACL strict (3 niveaux) :** `public`, `summary_only`, `restricted`. *Pre-filtering* SQL obligatoire avant tout tri vectoriel ou lexical, double colonne séparée (`public_embedding` / `private_embedding` jamais dans la même requête), réponse `404` anti-fuite sur les projets `restricted` non autorisés, et découplage **compétence visible / projet classifié invisible**.
-- **Scoring explicable (boîte blanche) :** recherche hybride (`pgvector` HNSW 65 % + lexical `tsvector`/`pg_trgm` 35 %), pondération par source (projets 50 %, compétences validées non masquées 35 %, fiche de poste 15 %), bonus/malus de rerouting, décroissance fraîcheur et lissage anti-sur-sollicitation (planché `> 0`, sans jamais censurer un expert unique).
-- **Conformité RGPD / CSE :** aucun classement individuel de performance (`expose_individual_rankings: false` verrouillé par Pydantic), maîtrise des compétences en 1 clic (validation/masquage), purge glissante des identifiants nominatifs dans `solicitations` au-delà du TTL configuré (30 jours par défaut).
-- **Frontend volontairement minimaliste :** HTML sémantique pur + variables CSS isolées (`frontend/src/shared/styles/`), logique isolée dans `services/` et `hooks/`, prêt à être restylé sans réécrire la logique métier.
+**Apix** aide les équipes d'une organisation à trouver rapidement le bon interlocuteur interne, capitaliser sur les redirections (*rerouting*) et détecter en temps réel les doublons ou synergies entre projets, **sans jamais envoyer de données vers un cloud externe ni recourir à un LLM génératif**.
+
+### Fonctionnalités principales
+
+- **Recherche hybride d'experts** : combinaison de recherche sémantique locale (`pgvector` HNSW) et lexicale (`tsvector` + `pg_trgm`), pondérée par les projets, compétences validées, fiches de poste et historique de rerouting.
+- **Bouclier anti-surcharge** : quotas hebdomadaires, mode *Focus* temporaire et lissage automatique pour éviter d'épuiser les mêmes experts tout en garantissant qu'un expert unique reste trouvable.
+- **Cloisonnement ACL strict (3 niveaux)** : `public`, `summary_only`, `restricted`. *Pre-filtering* SQL obligatoire avant toute similarité vectorielle, double colonne d'embeddings (`public_embedding` / `private_embedding`) et réponses `404` anti-fuite.
+- **Radar de projets & synergies** : détection temps réel des doublons et synergies lors de la saisie d'une idée, fiche projet redimensionnable et preuve d'antériorité horodatée (SHA-256).
+- **Espace Manager & La Ruche des échanges** : validation des idées, fiches de poste, accueil d'équipe, kit de passation de départ et graphe interactif anonymisé des échanges entre services (avec export CSV local).
+- **Conformité RGPD / CSE native** : aucun classement individuel de performance (`expose_individual_rankings: false` verrouillé par schéma Pydantic), maîtrise de ses compétences en 1 clic et purge glissante des sollicitations nominatives (30 jours par défaut).
 
 ---
 
-## Topologie Docker (4 conteneurs)
+## Architecture & choix techniques
 
-| Service | Rôle | Port interne | Port dev local (`127.0.0.1`) |
-| :--- | :--- | :---: | :---: |
-| `db` | PostgreSQL 16 + `pgvector` + `pg_trgm` + `unaccent` | `5432` | `5432` |
-| `embeddings` | Microservice local d'embeddings (modèle figé au **build**) | `8001` | `8001` |
-| `backend` | API FastAPI async + Alembic + CLI RGPD/maintenance | `8000` | `8000` |
-| `frontend` | SPA React/Vite compilée + reverse proxy Nginx (point d'entrée unique) | `8080` | `8080` |
+```mermaid
+flowchart LR
+    User["Navigateur<br/>(Thème clair / sombre, CSP stricte)"] --> Nginx["frontend<br/>Nginx + SPA React/Vite<br/>:8080"]
+    Nginx -- "/api/v1/*" --> Backend["backend<br/>FastAPI async + Alembic<br/>:8000"]
+    Backend -- "Pre-filtering ACL +<br/>pgvector / pg_trgm" --> DB[("db<br/>PostgreSQL 16<br/>+ pgvector")]
+    Backend -- "Vecteurs locaux<br/>(HF_HUB_OFFLINE=1)" --> Emb["embeddings<br/>ONNX / FastEmbed<br/>:8001"]
+    Runtime["config/runtime.yaml<br/>(monté en :ro)"] -. "Règles métier 20 %" .-> Backend
+```
+
+### Pourquoi ces choix ?
+
+| Choix | Motivation technique |
+| :--- | :--- |
+| **Zéro LLM génératif** | Souveraineté totale, coût prévisible sur CPU, latence faible, zéro hallucination et explicabilité complète des recommandations (boîte blanche). |
+| **Pre-filtering ACL avant `pgvector`** | Empêche toute fuite d'information par similarité vectorielle : un projet `restricted` non autorisé est invisible aussi bien en lecture qu'en recherche sémantique. |
+| **Séparation 80 % cœur / 20 % Runtime** | Aucune règle spécifique client codée en dur : quotas, urgences, validation manager, seuils de similarité et purge RGPD sont pilotés par `runtime.yaml` validé *fail-fast* au démarrage. |
+| **100 % Air-Gapped & CSP stricte** | Polices `.woff2` bundlées localement, modèles figés au build, réseau Docker `internal: true` et en-tête `Content-Security-Policy` sans `unsafe-inline` (`style-src 'self'`). |
+| **Monolithe modulaire isolé** | 10 modules métier découplés côté backend (`backend/app/modules/`) et 6 features miroirs côté frontend (`frontend/src/features/`). |
+
+---
+
+## Stack technique
+
+- **Backend** : Python 3.12, FastAPI (async), SQLAlchemy 2, Alembic, Pydantic v2, `uv`
+- **Base de données** : PostgreSQL 16, `pgvector` (index HNSW), `pg_trgm`, `unaccent`
+- **Embeddings locaux** : `fastembed` (ONNX CPU, `paraphrase-multilingual-MiniLM-L12-v2` en dev) ou `BAAI/bge-m3` en prod, ou `hash_local` en CI
+- **Frontend** : React 19, TypeScript strict, Vite 6, Vitest, ESLint, Prettier, `pnpm`
+- **Déploiement & Qualité** : Docker Compose (4 conteneurs), Nginx non-privilégié, GitHub Actions CI, Gitleaks, Ruff, Mypy strict
+
+---
+
+## Démarrage rapide (local)
+
+### Prérequis
+- Docker et Docker Compose v2
+- Optionnel (pour lancer les vérifications hors conteneur) : Python 3.12 + `uv`, Node 22 + `pnpm`, `make`
+
+### 1. Lancer la stack complète
+```bash
+# Optionnel : personnaliser les ports, mots de passe ou le sous-chemin public
+cp .env.example .env
+
+# Build et démarrage (migrations et seed exécutés automatiquement en dev)
+docker compose up -d --build
+
+# Alternative ultra-légère sans téléchargement de modèle (idéal pour tester rapidement)
+BUILD_CONFIG_FILE=config/build/build.light.yaml docker compose up -d --build
+```
+
+### 2. Accéder à l'application
+- **Interface Web Apix** : `http://localhost:8080`
+- **Documentation OpenAPI (dev)** : `http://localhost:8000/docs`
+- **Santé de l'API** : `http://localhost:8080/api/v1/health`
+
+> **Déploiement derrière un reverse proxy sous un sous-chemin** (ex. `/apix/`) : définir `VITE_BASE_PATH=/apix/` dans `.env` avant de rebuilder le conteneur `frontend`. Les assets, polices, appels `/api/v1` et routes SPA s'adaptent automatiquement.
+
+---
+
+## Comptes de démonstration (`NovaTech (Démo)`)
+
+En mode `dev_local`, un sélecteur en haut à droite permet de basculer instantanément entre 4 profils clés (parmi 18 profils, 6 services, 5 groupes ACL et 13 projets pré-chargés) :
+
+| Profil | Rôle | Ce que vous pouvez tester |
+| :--- | :--- | :--- |
+| **Claire Dubois** *(défaut)* | Collaboratrice | Recherche d'experts, isolation ACL (`HELIOS` invisible, `AETHER` résumé seul), validation de compétences en 1 clic. |
+| **Nadia Benali** | Experte | Bouclier anti-surcharge, gestion de disponibilité / mode Focus, réponses et redirections de questions. |
+| **Hélène Garnier** | Manager | Espace Manager : validation des idées, fiches de poste, accueil d'équipe et kit de passation. |
+| **Camille Laurent** | Administratrice | La Ruche des échanges (graphe interactif + export CSV), configuration active, purge RGPD 30 j et maintenance. |
 
 ---
 
 ## Double configuration : Build vs Runtime
 
-### 1. Configuration **BUILD** (`config/build/`) — au `docker build` uniquement
-Ne contient **aucun secret**, aucune URL interne client ni règle métier modifiable.
-
+### Configuration Build (`config/build/`) : au `docker build` uniquement
 | Fichier | Fournisseur | Modèle | Dimension | Usage |
 | :--- | :--- | :--- | :---: | :--- |
-| `config/build/build.yaml` | `fastembed` (ONNX CPU) | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | `384` | **Défaut dev local** (vrai modèle multilingue FR ~220 Mo) |
-| `config/build/build.prod.yaml` | `sentence_transformers` | `BAAI/bge-m3` | `1024` | **Production On-Premise / Air-Gapped** |
-| `config/build/build.light.yaml` | `hash_local` | `local-ngram-hash-v1` | `384` | **Ultra-léger / CI hors-ligne** (0 téléchargement, démarrage < 1 s) |
+| `build.yaml` | `fastembed` (ONNX CPU) | `paraphrase-multilingual-MiniLM-L12-v2` | `384` | Défaut dev local |
+| `build.prod.yaml` | `sentence_transformers` | `BAAI/bge-m3` | `1024` | Production On-Premise / Air-Gapped |
+| `build.light.yaml` | `hash_local` | `local-ngram-hash-v1` | `384` | CI / tests hors-ligne sans téléchargement |
 
-> **Cohérence vectorielle :** la migration Alembic `0001_initial_schema` lit `embedding.dimension` dans `build.yaml` pour créer les colonnes `VECTOR(dim)` et les index `HNSW`. En cas de changement de dimension, recréer le volume PostgreSQL (`docker compose down -v`).
-
-### 2. Configuration **RUNTIME** (`config/runtime/`) — montée en volume `:ro` au démarrage
-Montée sur `/app/config/runtime.yaml:ro` dans le conteneur `backend`. Modifiable **sans rebuild** (un simple `docker compose restart backend` recharge et revalide la configuration ; toute erreur bloque le démarrage).
-
-- Modèle documenté (mode SSO OIDC) : `config/runtime/runtime.example.yaml`
-- Configuration démo dev (`auth.mode: dev_local`) : `config/runtime/runtime.dev.yaml`
-- Surcharges locales client (ignorées par Git) : `config/runtime/local/`
-- Schémas JSON : `config/build/build.schema.json` et `config/runtime/runtime.schema.json`
-
-Paramètres pilotés par `runtime.yaml` :
-- `auth` : mode `oidc` (validation JWT hors-ligne via `OIDC_JWKS_JSON`) ou `dev_local`
-- `shield_fairness` : quota hebdomadaire par défaut, ratio badge *« Très sollicité »*, courbe de lissage (`min_multiplier > 0`), durée par défaut et plafond du mode `focus` par rôle
-- `urgency` : niveaux autorisés, justification obligatoire pour `critical`, matrice de droits / écart hiérarchique max par rôle
-- `initiatives` : `manager_validation_required` (file manager vs base libre), motif d'archivage obligatoire, seuils doublon (`0.85`) et synergie (`0.70`), mode *Esprit critique*
-- `questions` & `scoring` : TTL des questions temporaires, poids hybrides (`0.65` / `0.35`), poids par source (`0.50` / `0.35` / `0.15`), fraîcheur, protection hiérarchique optionnelle
-- `compliance` : TTL de purge nominative RGPD/CSE (`30` jours par défaut), planificateur interne, `expose_individual_rankings: false`
-- `connectors` : canaux de messagerie sortants activés (`copy`, `mailto`, `teams`, `slack`, `mattermost`, `tchap`) et connecteurs entrants passifs
-
-Audit hors-ligne d'une configuration :
-```bash
-make validate-config
-# ou :
-cd backend && uv run python ../scripts/validate_config.py \
-  --build ../config/build/build.prod.yaml \
-  --runtime ../config/runtime/runtime.example.yaml
-```
+### Configuration Runtime (`config/runtime/`) : montée en `:ro` au démarrage
+- Modèle production (SSO OIDC) : `config/runtime/runtime.example.yaml`
+- Profil démo local (`auth.mode: dev_local`) : `config/runtime/runtime.dev.yaml`
+- Validation hors-ligne avant déploiement : `make validate-config` et `./scripts/audit_config.sh`
 
 ---
 
-## Démarrage rapide (Développement local)
-
-### Prérequis
-- Docker + Docker Compose v2 (sous WSL2 : activer *Docker Desktop → Settings → Resources → WSL Integration*)
-- Optionnel pour les checks locaux hors conteneur : Python 3.12 + `uv`, Node 22 + `pnpm` 12+, `make`
-
-### 1. Lancer la stack complète
-```bash
-# Optionnel : personnaliser les ports / mots de passe dev
-cp .env.example .env
-
-# Build et démarrage (télécharge paraphrase-multilingual-MiniLM-L12-v2 au build uniquement)
-docker compose up -d --build
-# ou mode ultra-léger sans téléchargement de modèle :
-BUILD_CONFIG_FILE=config/build/build.light.yaml docker compose up -d --build
-```
-
-### 2. Appliquer les migrations Alembic et injecter le seed de démo (idempotent)
-```bash
-make migrate
-make seed
-```
-
-### 3. Accéder à l'application
-- **Interface Web (via Nginx) :** http://localhost:8080
-- **Documentation OpenAPI (dev) :** http://localhost:8000/docs
-- **Santé globale :** http://localhost:8080/api/v1/health
-
----
-
-## Comptes de démonstration (mode `dev_local`)
-
-Le sélecteur d'utilisateur dans l'en-tête permet de tester tous les rôles sur le scénario **AéroDéfense Industries** (18 profils, 6 départements, 5 groupes ACL, 13 initiatives, 9 questions, 2 chaînes de rerouting) :
-
-| Profil | E-mail | Rôle & groupes | Scénario à tester |
-| :--- | :--- | :--- | :--- |
-| **Claire Dubois** *(défaut)* | `claire.dubois@demo.local` | Collaborateur (`GRP_ALL`) | **Isolation ACL** : `HELIOS` (`restricted`) invisible (404), `AETHER` (`summary_only`) sans `full_description` (`ZIRCON-9` introuvable). Chercher *« cryptographie post-quantique ML-KEM »* : trouve Marc **sans** exposer `HELIOS`. 2 compétences en attente de validation 1-clic. |
-| **Lucas Martin** | `lucas.martin@demo.local` | Stagiaire niv. 1 (`GRP_ALL`) | **Matrice d'urgences** : bloqué (`403`) pour envoyer une sollicitation `high`/`critical` au Directeur (`niv. 5`). Plafond `focus` à 3 jours. |
-| **Nadia Benali** | `nadia.benali@demo.local` | Expert (`GRP_CYBER_CONF`) | **Lissage anti-sur-sollicitation** : 6 sollicitations / 7j (quota 5) → badge *« Très sollicité cette semaine »*, Julien Mercier remonte devant elle sur PKI/HSM. |
-| **Marc Delacroix** | `marc.delacroix@demo.local` | Expert (`GRP_PROG_HELIOS`) | Voit le programme `restricted` **HELIOS** et le détecte en doublon dans le radar. |
-| **Thomas Leroy** | `thomas.leroy@demo.local` | Expert (`GRP_PROG_AETHER`) | En **mode Focus** ; autorisé à lire `full_description` (`ZIRCON-9`) de **AETHER**. |
-| **Sophie Morel** | `sophie.morel@demo.local` | Expert (`GRP_CYBER_CONF`) | Statut **Urgences uniquement**. |
-| **Hélène Garnier** | `helene.garnier@demo.local` | Manager Cyber (`GRP_PROG_HELIOS`) | **Espace Manager** : file de validation des idées, fiches de poste, onboarding. |
-| **Olivier Chevalier** | `olivier.chevalier@demo.local` | Manager Embarqué (`GRP_PROG_AETHER`) | **Kit de passation** d'Antoine Roux (départ J+25) — sans exposer `COBALT-55` (`GRP_CERTIF_NDA`). |
-| **Camille Laurent** | `admin@demo.local` | Administrateur | **Config & Conformité** : `runtime.yaml` / `build.yaml` actifs, **purge RGPD 30j** (4 sollicitations > 35j pré-chargées) et agrégats Phase 3. |
-
-### Tester le changement de `runtime.yaml` sans rebuild
-1. Modifier `initiatives.manager_validation_required` (`true` → `false`) dans une copie (ex. `config/runtime/local/runtime.yaml`).
-2. Pointer `RUNTIME_CONFIG_FILE` vers ce fichier puis redémarrer uniquement le backend :
-   ```bash
-   docker compose up -d --force-recreate backend
-   ```
-3. Une nouvelle idée déposée par Claire passe directement en statut `Idée` au lieu de `En attente validation manager`.
-
----
-
-## Exploitation & conformité RGPD / CSE
+## Exploitation, RGPD & Déploiement Air-Gapped
 
 ```bash
-# Purge glissante des identifiants nominatifs dans `solicitations` (> TTL runtime, 30j par défaut)
+# Purge glissante des données nominatives (> TTL runtime, 30 j par défaut)
 make purge-gdpr
 
-# Levée des modes Focus expirés, expiration des questions temporaires, agrégats flux inter-départements (Phase 3)
+# Maintenance (fin de modes Focus expirés, expiration des questions, agrégats La Ruche)
 make maintenance
+
+# Export d'une archive autonome pour serveur déconnecté (Air-Gapped)
+./scripts/export_airgapped.sh config/build/build.prod.yaml 1.0.0
 ```
-
-Les deux tâches tournent également en tâche de fond lorsque `compliance.enable_background_scheduler: true`.
-
----
-
-## Déploiement Production On-Premise & Air-Gapped
-
-1. **Sur la machine de build (connectée) :** construire avec `build.prod.yaml` (`BAAI/bge-m3`, 1024 dim) et exporter l'archive autonome :
-   ```bash
-   ./scripts/export_airgapped.sh config/build/build.prod.yaml 0.1.0
-   ```
-2. **Transférer** `relations-platform-0.1.0-airgapped.tar.gz` et `.sha256` sur le serveur déconnecté.
-3. **Sur le serveur Air-Gapped :**
-   ```bash
-   sha256sum -c relations-platform-0.1.0-airgapped.tar.gz.sha256
-   gunzip -c relations-platform-0.1.0-airgapped.tar.gz | docker load
-
-   export POSTGRES_PASSWORD='<secret-fort>'
-   export RUNTIME_CONFIG_FILE=/etc/relations-platform/runtime.yaml
-   export OIDC_JWKS_JSON='<jwks-local-json>'
-
-   docker compose \
-     -f deploy/compose/docker-compose.base.yml \
-     -f deploy/compose/docker-compose.prod.yml \
-     -f deploy/compose/docker-compose.airgapped.yml \
-     up -d --no-build
-
-   docker compose -f deploy/compose/docker-compose.base.yml exec backend \
-     alembic upgrade head
-   ```
 
 ---
 
 ## Qualité & tests
 
 ```bash
-# Suite complète (ruff + eslint + mypy strict + tsc + pytest unitaire + vitest)
+# Suite complète : Ruff + ESLint + Mypy strict + tsc + pytest (couverture >= 60 %) + Vitest
 make check
 
-# Tests d'intégration PostgreSQL + pgvector (isolation ACL, contraintes BDD, purge RGPD, workflow runtime)
+# Tests d'intégration PostgreSQL + pgvector (isolation ACL, contraintes SQL, purge RGPD)
 cd backend
 TEST_DATABASE_URL="postgresql+asyncpg://relations_app:change_me_dev_only@127.0.0.1:5432/relations" \
   uv run pytest -v
 ```
 
-### Structure du dépôt
+---
+
+## Structure du dépôt & Documentation
+
 ```text
-config/         # build/ (build-time) et runtime/ (couche 20 % montée :ro)
-deploy/         # docker/ (4 Dockerfiles), compose/ (base/dev/prod/airgapped), proxy/ (nginx.conf)
-backend/        # app/core, app/db (Alembic + seed), app/modules (10 domaines), app/api/v1, embeddings_server, tests
-frontend/       # src/app, src/shared, src/features (6 parcours miroirs du backend)
-docs/           # Documents de référence produit et architecture
-scripts/        # validate_config.py, export_airgapped.sh
+backend/        # API FastAPI, 10 modules métier isolés, Alembic, seed, embeddings_server, tests
+frontend/       # SPA React 19 / TypeScript strict, 6 features métier, polices .woff2 locales, Vitest
+config/         # Configuration Build (modèle figé) et Runtime (règles métier 20 % montées :ro)
+deploy/         # 4 Dockerfiles, Docker Compose (base / dev / prod / airgapped), Nginx CSP stricte
+docs/           # Documentation produit, architecture, design system et sécurité RGPD/CSE
+scripts/        # Validation config, audit de sécurité, export d'archive Air-Gapped
 ```
+
+Pour approfondir :
+- [Index de la documentation](docs/README.md)
+- [Document de référence produit & technique](docs/document_reference_complet.md)
+- [Architecture du code & organisation du dépôt](docs/architecture_code_repo.md)
+- [Sécurité, souveraineté Air-Gapped & conformité RGPD / CSE](docs/securite_conformite_rgpd.md)
+- [Design System & identité visuelle Apix](docs/design_ui_ux_apix.md)
